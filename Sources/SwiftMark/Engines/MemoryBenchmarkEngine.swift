@@ -1,0 +1,165 @@
+import Foundation
+
+struct MemTestResult {
+    let kind: TestKind
+    let isRead: Bool
+    let scores: [String: Float]
+}
+
+@MainActor
+class MemoryBenchmarkEngine: ObservableObject {
+    @Published var isRunning = false
+    @Published var progressMessage = ""
+    @Published var progressPercent = 0
+
+    @Published var results: [String: MemTestResult] = [:]
+
+    private var stopped = false
+    private var task: Task<Void, Never>?
+
+    private let kiB: UInt64 = 1024
+    private let miB: UInt64 = 1024 * 1024
+
+    struct Config {
+        var kind: TestKind = .all
+        var iteration: Int = 5
+        var testSizeMiB: UInt64 = 512
+        var seqThread: Int = 8
+        var randomThread: Int = 8
+        var isRandom: Bool = true
+        var interval: Int = 0
+    }
+
+    var config = Config()
+
+    init() {
+        _ = cm_init()
+    }
+
+    func start(kind: TestKind) {
+        guard !isRunning else { return }
+        config.kind = kind
+        isRunning = true
+        stopped = false
+        results.removeAll()
+
+        let cfg = config
+
+        task = Task {
+            await runBenchmark(cfg: cfg)
+            await MainActor.run {
+                self.isRunning = false
+                self.progressMessage = "Done"
+            }
+        }
+    }
+
+    func stop() {
+        stopped = true
+        task?.cancel()
+    }
+
+    private func runBenchmark(cfg: Config) async {
+        let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "measuring memory performance")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+
+        let allTests: [TestKind] = cfg.kind == .all
+            ? [.seqQT, .seq, .rnd4kQT, .rnd4k]
+            : [cfg.kind]
+
+        let testSize = Int(cfg.testSizeMiB * miB)
+
+        for kind in allTests {
+            guard !stopped else { break }
+
+            let blockSize: Int = Int((kind == .seqQT || kind == .seq) ? miB : 4 * kiB)
+            let isRandom = (kind == .rnd4kQT || kind == .rnd4k)
+            let nt: Int = (kind == .seqQT) ? cfg.seqThread : (kind == .rnd4kQT) ? cfg.randomThread : 1
+
+            for isRead in [true, false] {
+                guard !stopped else { break }
+                await sendProgress(kind: kind, isRead: isRead, preparing: true, run: 0, of: 0)
+
+                let prepResult = cm_prep(testSize)
+                if prepResult != 0 {
+                    progressMessage = "Error: memmark prep failed (\(prepResult))"
+                    return
+                }
+
+                var scoreArrays: [String: [Float]] = [:]
+                for op in MemOperationType.allCases {
+                    scoreArrays[op.rawValue] = []
+                }
+
+                let rw: CMReadWrite = isRead ? CM_READ : CM_WRITE
+                let sr: CMSeqRandom = isRandom ? CM_RANDOM : CM_SEQ
+                let value: CMValue = cfg.isRandom ? CM_VALUE_RANDOM : CM_VALUE_ZERO
+
+                for run in 1...cfg.iteration {
+                    guard !stopped else { break }
+                    await sendProgress(kind: kind, isRead: isRead, preparing: false, run: run, of: cfg.iteration)
+
+                    for op in MemOperationType.allCases {
+                        guard !stopped else { break }
+                        let kindEnum = cmKindFrom(op)
+                        let gbps = cm_memmark(sr, rw, testSize, nt, blockSize, kindEnum, value)
+                        scoreArrays[op.rawValue]?.append(gbps)
+                    }
+                }
+
+                _ = cm_cleanup()
+
+                if !stopped {
+                    var medianScores: [String: Float] = [:]
+                    for (key, values) in scoreArrays {
+                        medianScores[key] = values.median
+                    }
+                    let key = "\(kind.rawValue)-\(isRead ? "read" : "write")"
+                    let result = MemTestResult(kind: kind, isRead: isRead, scores: medianScores)
+                    results[key] = result
+                }
+
+                if !stopped && cfg.interval > 0 {
+                    await waitInterval(cfg.interval)
+                }
+            }
+        }
+    }
+
+    private func cmKindFrom(_ op: MemOperationType) -> CMKind {
+        switch op {
+        case .memmove: return CM_MEMMOVE
+        case .temporal: return CM_TEMPORAL
+        case .nonTemporal: return CM_NON_TEMPORAL
+        #if arch(x86_64)
+        case .rep: return CM_REP
+        #endif
+        }
+    }
+
+    private func sendProgress(kind: TestKind, isRead: Bool, preparing: Bool, run: Int, of: Int) async {
+        let rw = isRead ? "Read" : "Write"
+        let kindStr: String
+        switch kind {
+        case .seqQT: kindStr = "Sequential \(rw) T\(config.seqThread)"
+        case .seq: kindStr = "Sequential \(rw) T1"
+        case .rnd4kQT: kindStr = "Random \(rw) T\(config.randomThread)"
+        case .rnd4k: kindStr = "Random \(rw) T1"
+        case .all: kindStr = "\(rw)"
+        }
+        if preparing {
+            progressMessage = "Preparing \(kindStr)..."
+        } else {
+            progressMessage = "\(kindStr) [\(run)/\(of)]"
+            progressPercent = of > 0 ? 100 * run / of : 0
+        }
+    }
+
+    private func waitInterval(_ seconds: Int) async {
+        for s in stride(from: seconds, through: 1, by: -1) {
+            guard !stopped else { break }
+            progressMessage = "Interval \(s)/\(seconds) second"
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+        }
+    }
+}

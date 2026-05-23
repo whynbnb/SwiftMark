@@ -1,0 +1,82 @@
+import Foundation
+
+struct SystemInfo {
+    static var cpuBrandString: String {
+        var size: size_t = 0
+        sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0)
+        let count = Int(size / MemoryLayout<CChar>.size)
+        guard count > 0 else { return "" }
+        var buf = [CChar](repeating: 0, count: count)
+        sysctlbyname("machdep.cpu.brand_string", &buf, &size, nil, 0)
+        return buf.withUnsafeBufferPointer { ptr in
+            String(cString: ptr.baseAddress!)
+        }
+    }
+
+    static var machineModel: String {
+        var size: size_t = 0
+        sysctlbyname("hw.model", nil, &size, nil, 0)
+        let count = Int(size / MemoryLayout<CChar>.size)
+        guard count > 0 else { return "" }
+        var buf = [CChar](repeating: 0, count: count)
+        sysctlbyname("hw.model", &buf, &size, nil, 0)
+        return buf.withUnsafeBufferPointer { ptr in
+            String(cString: ptr.baseAddress!)
+        }
+    }
+
+    static var memSize: UInt64 {
+        var value: Int64 = 0
+        var size = MemoryLayout<Int64>.size
+        sysctlbyname("hw.memsize", &value, &size, nil, 0)
+        return UInt64(value)
+    }
+
+    static var physicalCPU: Int32 {
+        var value: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        sysctlbyname("hw.physicalcpu", &value, &size, nil, 0)
+        return value
+    }
+
+    static var logicalCPU: Int32 {
+        var value: Int32 = 0
+        var size = MemoryLayout<Int32>.size
+        sysctlbyname("hw.logicalcpu", &value, &size, nil, 0)
+        return value
+    }
+
+    static var memoryInfoString: String {
+        let memGB = Double(memSize) / 1_000_000_000.0
+        let memType = getMemoryType()
+        return "\(memType) \(String(format: "%.0f", memGB))GB / \(cpuBrandString)"
+    }
+
+    static var diskInfoString: String {
+        return cpuBrandString
+    }
+
+    private static func getMemoryType() -> String {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
+        task.arguments = ["SPMemoryDataType"]
+
+        let pipe = Pipe()
+        task.standardOutput = pipe
+        try? task.run()
+        task.waitUntilExit()
+
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        guard let output = String(data: data, encoding: .utf8) else { return "" }
+
+        var type = ""
+        for line in output.components(separatedBy: "\n") {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.hasPrefix("Type:") {
+                let t = trimmed.replacingOccurrences(of: "Type:", with: "").trimmingCharacters(in: .whitespaces)
+                if !t.isEmpty && t != "Empty" { type = t }
+            }
+        }
+        return type
+    }
+}
