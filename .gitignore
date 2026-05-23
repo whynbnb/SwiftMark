@@ -4,3 +4,4 @@
 *.xcworkspace/
 DerivedData/
 .swiftpm/
+sample/

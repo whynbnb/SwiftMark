@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct DiskMarkView: View {
-    @StateObject private var engine = DiskBenchmarkEngine()
+    @ObservedObject var engine: DiskBenchmarkEngine
     @StateObject private var volumeManager = VolumeManager()
 
     @AppStorage("DMIteration") private var iteration = 5
@@ -27,37 +27,52 @@ struct DiskMarkView: View {
     private let testKinds: [TestKind] = [.seqQT, .seq, .rnd4kQT, .rnd4k]
 
     var body: some View {
-        VStack(spacing: 8) {
-            headerSection
-            configSection
-            buttonSection
-            resultSection
+        VStack(spacing: 0) {
+            systemInfoBar
+            Divider()
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 12) {
+                    configSection
+                    buttonSection
+                    resultSection
+                }
+                .padding(16)
+            }
+
+            Divider()
             progressSection
         }
-        .padding(12)
     }
 
-    private var headerSection: some View {
-        HStack {
-            Text(SystemInfo.diskInfoString)
-                .font(.system(.caption2, design: .monospaced))
+    private var systemInfoBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "desktopcomputer")
+                .font(.system(size: 11))
                 .foregroundColor(.secondary)
+            Text(volumeManager.selectedVolume.map { SystemInfo.diskInfoString(for: $0) } ?? "No Drive Selected")
+                .font(.system(size: 11, weight: .regular, design: .monospaced))
+                .foregroundColor(.secondary)
+                .lineLimit(1)
             Spacer()
-            Text("SwiftMark Disk")
-                .font(.system(.headline, design: .rounded))
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(Color(nsColor: .underPageBackgroundColor).opacity(0.3))
     }
 
     private var configSection: some View {
-        Grid(horizontalSpacing: 8, verticalSpacing: 4) {
+        Grid(horizontalSpacing: 12, verticalSpacing: 6) {
             GridRow {
-                Text("Iteration:").gridColumnAlignment(.trailing)
+                configLabel("Iterations")
                 Picker("", selection: $iteration) {
                     ForEach(1...10, id: \.self) { Text("\($0)x") }
                 }
-                .frame(width: 70)
+                .labelsHidden()
+                .frame(width: 72)
+                .disabled(engine.isRunning)
 
-                Text("Size:").gridColumnAlignment(.trailing)
+                configLabel("Test Size")
                 Picker("", selection: $testSizeMiB) {
                     Text("64 MiB").tag(64)
                     Text("128 MiB").tag(128)
@@ -67,51 +82,76 @@ struct DiskMarkView: View {
                     Text("2 GiB").tag(2048)
                     Text("4 GiB").tag(4096)
                 }
-                .frame(width: 90)
+                .labelsHidden()
+                .frame(width: 96)
+                .disabled(engine.isRunning)
 
-                Text("Drive:").gridColumnAlignment(.trailing)
+                configLabel("Drive")
                 Picker("", selection: $volumeManager.selectedVolumeIndex) {
                     ForEach(volumeManager.volumes.indices, id: \.self) { i in
                         let v = volumeManager.volumes[i]
-                        Text("\(v.volumeName) - \(v.deviceModel)")
+                        Text("\(v.volumeName) — \(v.deviceModel)")
                             .tag(i)
                     }
                 }
+                .labelsHidden()
                 .frame(minWidth: 120)
+                .disabled(engine.isRunning)
             }
 
             GridRow {
-                Text("Unit:").gridColumnAlignment(.trailing)
+                configLabel("Unit")
                 Picker("", selection: $unitTypeRaw) {
                     Text("MB/s").tag(0)
                     Text("IOPS").tag(1)
                 }
-                .frame(width: 70)
+                .labelsHidden()
+                .frame(width: 72)
+                .disabled(engine.isRunning)
 
-                Text("Data:").gridColumnAlignment(.trailing)
+                configLabel("Data")
                 Picker("", selection: $isRandom) {
                     Text("Random").tag(true)
                     Text("0 Fill").tag(false)
                 }
-                .frame(width: 90)
+                .labelsHidden()
+                .frame(width: 96)
+                .disabled(engine.isRunning)
 
-                Text("Seq QD:").gridColumnAlignment(.trailing)
+                configLabel("Seq QD")
                 Picker("", selection: $seqQD) {
-                    ForEach([1, 2, 4, 8, 16, 32, 64, 128, 256, 512], id: \.self) { Text("\($0)").tag($0) }
+                    ForEach([1, 2, 4, 8, 16, 32, 64, 128, 256, 512], id: \.self) {
+                        Text("\($0)").tag($0)
+                    }
                 }
-                .frame(width: 70)
+                .labelsHidden()
+                .frame(width: 72)
+                .disabled(engine.isRunning)
 
-                Text("Rnd QD:").gridColumnAlignment(.trailing)
+                configLabel("Rnd QD")
                 Picker("", selection: $randomQD) {
-                    ForEach([1, 2, 4, 8, 16, 32, 64, 128, 256, 512], id: \.self) { Text("\($0)").tag($0) }
+                    ForEach([1, 2, 4, 8, 16, 32, 64, 128, 256, 512], id: \.self) {
+                        Text("\($0)").tag($0)
+                    }
                 }
-                .frame(width: 70)
+                .labelsHidden()
+                .frame(width: 72)
+                .disabled(engine.isRunning)
             }
         }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.3), lineWidth: 0.5)
+        )
     }
 
     private var buttonSection: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             BenchmarkButton(
                 title: "All",
                 isActive: true,
@@ -130,17 +170,8 @@ struct DiskMarkView: View {
 
     private var resultSection: some View {
         VStack(spacing: 4) {
-            HStack(spacing: 0) {
-                Spacer()
-                    .frame(width: 100)
-                Text("Read")
-                    .font(.system(.caption, design: .monospaced, weight: .bold))
-                    .frame(maxWidth: .infinity)
-                Text("Write")
-                    .font(.system(.caption, design: .monospaced, weight: .bold))
-                    .frame(maxWidth: .infinity)
-            }
-
+            resultHeader
+            Divider()
             ForEach(0..<4, id: \.self) { i in
                 let kind = testKinds[i]
                 let readKey = "\(kind.rawValue)-read"
@@ -154,16 +185,55 @@ struct DiskMarkView: View {
                 )
             }
         }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.3), lineWidth: 0.5)
+        )
+    }
+
+    private var resultHeader: some View {
+        HStack(spacing: 8) {
+            Text("")
+                .frame(width: 108, alignment: .leading)
+            Text("Read")
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity)
+            Text("Write")
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity)
+        }
     }
 
     private var progressSection: some View {
         HStack {
+            if engine.isRunning {
+                ProgressView()
+                    .scaleEffect(0.6)
+                    .frame(width: 16, height: 16)
+            }
             Text(engine.progressMessage)
-                .font(.system(.caption2, design: .monospaced))
+                .font(.system(size: 10, weight: .regular, design: .monospaced))
                 .foregroundColor(.secondary)
                 .lineLimit(1)
             Spacer()
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(Color(nsColor: .underPageBackgroundColor).opacity(0.3))
+    }
+
+    private func configLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundColor(.secondary)
+            .gridColumnAlignment(.trailing)
     }
 
     private func startTest(_ kind: TestKind) {

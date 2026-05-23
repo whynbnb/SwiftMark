@@ -6,34 +6,30 @@ struct ResultCellView: View {
     let isActive: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ZStack(alignment: .leading) {
-                Rectangle()
-                    .fill(Color.gray.opacity(0.15))
-                    .frame(height: 24)
+        VStack(alignment: .leading, spacing: 1) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Color(nsColor: .controlBackgroundColor))
 
-                Rectangle()
-                    .fill(
-                        LinearGradient(
-                            colors: isActive
-                                ? [Color.green.opacity(0.8), Color.green.opacity(0.5)]
-                                : [Color.gray.opacity(0.4), Color.gray.opacity(0.3)],
-                            startPoint: .leading,
-                            endPoint: .trailing
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(
+                            isActive
+                                ? Color.accentColor.opacity(0.55)
+                                : Color.gray.opacity(0.2)
                         )
-                    )
-                    .frame(width: max(barFraction * 300, 0), height: 24)
+                        .frame(width: max(barFraction * geo.size.width, 0))
 
-                if !isActive {
-                    Rectangle()
-                        .fill(Color.white.opacity(0.3))
-                        .frame(height: 24)
+                    if !isActive {
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(Color.primary.opacity(0.06))
+                    }
                 }
             }
-            .cornerRadius(2)
+            .frame(height: 20)
 
             Text(value)
-                .font(.system(.body, design: .monospaced))
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .foregroundColor(isActive ? .primary : .secondary)
                 .lineLimit(1)
         }
@@ -48,29 +44,27 @@ struct DiskResultRowView: View {
     let isActive: Bool
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 8) {
             Text(label)
-                .font(.system(.caption, design: .monospaced))
-                .frame(width: 100, alignment: .leading)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundColor(isActive ? .primary : .secondary)
+                .frame(width: 108, alignment: .leading)
 
-            VStack(spacing: 2) {
-                ResultCellView(
-                    value: readResult != nil ? diskValueString(readResult!) : "---",
-                    barFraction: readResult != nil ? diskBarFraction(readResult!) : 0,
-                    isActive: isActive
-                )
-            }
+            ResultCellView(
+                value: readResult != nil ? diskValueString(readResult!) : "---",
+                barFraction: readResult != nil ? diskBarFraction(readResult!) : 0,
+                isActive: isActive
+            )
             .frame(maxWidth: .infinity)
 
-            VStack(spacing: 2) {
-                ResultCellView(
-                    value: writeResult != nil ? diskValueString(writeResult!) : "---",
-                    barFraction: writeResult != nil ? diskBarFraction(writeResult!) : 0,
-                    isActive: isActive
-                )
-            }
+            ResultCellView(
+                value: writeResult != nil ? diskValueString(writeResult!) : "---",
+                barFraction: writeResult != nil ? diskBarFraction(writeResult!) : 0,
+                isActive: isActive
+            )
             .frame(maxWidth: .infinity)
         }
+        .padding(.vertical, 2)
     }
 
     private func diskValueString(_ result: DiskTestResult) -> String {
@@ -100,29 +94,27 @@ struct MemResultRowView: View {
     let isActive: Bool
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 8) {
             Text(label)
-                .font(.system(.caption, design: .monospaced))
-                .frame(width: 100, alignment: .leading)
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundColor(isActive ? .primary : .secondary)
+                .frame(width: 108, alignment: .leading)
 
-            VStack(spacing: 2) {
-                ResultCellView(
-                    value: readResult != nil ? memValueString(readResult!) : "---",
-                    barFraction: readResult != nil ? memBarFraction(readResult!) : 0,
-                    isActive: isActive
-                )
-            }
+            ResultCellView(
+                value: readResult != nil ? memValueString(readResult!) : "---",
+                barFraction: readResult != nil ? memBarFraction(readResult!) : 0,
+                isActive: isActive
+            )
             .frame(maxWidth: .infinity)
 
-            VStack(spacing: 2) {
-                ResultCellView(
-                    value: writeResult != nil ? memValueString(writeResult!) : "---",
-                    barFraction: writeResult != nil ? memBarFraction(writeResult!) : 0,
-                    isActive: isActive
-                )
-            }
+            ResultCellView(
+                value: writeResult != nil ? memValueString(writeResult!) : "---",
+                barFraction: writeResult != nil ? memBarFraction(writeResult!) : 0,
+                isActive: isActive
+            )
             .frame(maxWidth: .infinity)
         }
+        .padding(.vertical, 2)
     }
 
     private func memValueString(_ result: MemTestResult) -> String {

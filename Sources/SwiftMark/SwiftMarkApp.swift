@@ -19,6 +19,7 @@ struct SwiftMarkApp: App {
             ContentView()
         }
         .windowStyle(.titleBar)
-        .defaultSize(width: 680, height: 520)
+        .windowToolbarStyle(.unified(showsTitle: false))
+        .defaultSize(width: 720, height: 560)
     }
 }

@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct MemoryMarkView: View {
-    @StateObject private var engine = MemoryBenchmarkEngine()
+    @ObservedObject var engine: MemoryBenchmarkEngine
 
     @AppStorage("MMIteration") private var iteration = 5
     @AppStorage("MMSize") private var testSizeMiB = 512
@@ -25,37 +25,52 @@ struct MemoryMarkView: View {
     private let testKinds: [TestKind] = [.seqQT, .seq, .rnd4kQT, .rnd4k]
 
     var body: some View {
-        VStack(spacing: 8) {
-            headerSection
-            configSection
-            buttonSection
-            resultSection
+        VStack(spacing: 0) {
+            systemInfoBar
+            Divider()
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: 12) {
+                    configSection
+                    buttonSection
+                    resultSection
+                }
+                .padding(16)
+            }
+
+            Divider()
             progressSection
         }
-        .padding(12)
     }
 
-    private var headerSection: some View {
-        HStack {
-            Text(SystemInfo.memoryInfoString)
-                .font(.system(.caption2, design: .monospaced))
+    private var systemInfoBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "memorychip")
+                .font(.system(size: 11))
                 .foregroundColor(.secondary)
+            Text(SystemInfo.memoryInfoString)
+                .font(.system(size: 11, weight: .regular, design: .monospaced))
+                .foregroundColor(.secondary)
+                .lineLimit(1)
             Spacer()
-            Text("SwiftMark Memory")
-                .font(.system(.headline, design: .rounded))
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(Color(nsColor: .underPageBackgroundColor).opacity(0.3))
     }
 
     private var configSection: some View {
-        Grid(horizontalSpacing: 8, verticalSpacing: 4) {
+        Grid(horizontalSpacing: 12, verticalSpacing: 6) {
             GridRow {
-                Text("Iteration:").gridColumnAlignment(.trailing)
+                configLabel("Iterations")
                 Picker("", selection: $iteration) {
                     ForEach(1...10, id: \.self) { Text("\($0)x") }
                 }
-                .frame(width: 70)
+                .labelsHidden()
+                .frame(width: 72)
+                .disabled(engine.isRunning)
 
-                Text("Size:").gridColumnAlignment(.trailing)
+                configLabel("Test Size")
                 Picker("", selection: $testSizeMiB) {
                     Text("64 MiB").tag(64)
                     Text("128 MiB").tag(128)
@@ -64,44 +79,63 @@ struct MemoryMarkView: View {
                     Text("1 GiB").tag(1024)
                     Text("2 GiB").tag(2048)
                 }
-                .frame(width: 90)
+                .labelsHidden()
+                .frame(width: 96)
+                .disabled(engine.isRunning)
 
-                Text("Operation:").gridColumnAlignment(.trailing)
+                configLabel("Operation")
                 Picker("", selection: $operationTypeRaw) {
                     ForEach(MemOperationType.allCases, id: \.rawValue) { op in
                         Text(op.rawValue).tag(op.rawValue)
                     }
                 }
+                .labelsHidden()
                 .frame(width: 120)
+                .disabled(engine.isRunning)
             }
 
             GridRow {
-                Text("Data:").gridColumnAlignment(.trailing)
+                configLabel("Data")
                 Picker("", selection: $isRandom) {
                     Text("Random").tag(true)
                     Text("0 Fill").tag(false)
                 }
-                .frame(width: 70)
+                .labelsHidden()
+                .frame(width: 72)
+                .disabled(engine.isRunning)
 
-                Text("Seq T:").gridColumnAlignment(.trailing)
+                configLabel("Seq T")
                 Picker("", selection: $seqThread) {
                     ForEach(1...64, id: \.self) { Text("\($0)").tag($0) }
                 }
-                .frame(width: 70)
+                .labelsHidden()
+                .frame(width: 72)
+                .disabled(engine.isRunning)
 
-                Text("Rnd T:").gridColumnAlignment(.trailing)
+                configLabel("Rnd T")
                 Picker("", selection: $randomThread) {
                     ForEach(1...64, id: \.self) { Text("\($0)").tag($0) }
                 }
-                .frame(width: 70)
+                .labelsHidden()
+                .frame(width: 72)
+                .disabled(engine.isRunning)
 
                 Spacer()
             }
         }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.3), lineWidth: 0.5)
+        )
     }
 
     private var buttonSection: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             BenchmarkButton(
                 title: "All",
                 isActive: true,
@@ -120,17 +154,8 @@ struct MemoryMarkView: View {
 
     private var resultSection: some View {
         VStack(spacing: 4) {
-            HStack(spacing: 0) {
-                Spacer()
-                    .frame(width: 100)
-                Text("Read")
-                    .font(.system(.caption, design: .monospaced, weight: .bold))
-                    .frame(maxWidth: .infinity)
-                Text("Write")
-                    .font(.system(.caption, design: .monospaced, weight: .bold))
-                    .frame(maxWidth: .infinity)
-            }
-
+            resultHeader
+            Divider()
             ForEach(0..<4, id: \.self) { i in
                 let kind = testKinds[i]
                 let readKey = "\(kind.rawValue)-read"
@@ -144,16 +169,55 @@ struct MemoryMarkView: View {
                 )
             }
         }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.3), lineWidth: 0.5)
+        )
+    }
+
+    private var resultHeader: some View {
+        HStack(spacing: 8) {
+            Text("")
+                .frame(width: 108, alignment: .leading)
+            Text("Read")
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity)
+            Text("Write")
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundColor(.secondary)
+                .frame(maxWidth: .infinity)
+        }
     }
 
     private var progressSection: some View {
         HStack {
+            if engine.isRunning {
+                ProgressView()
+                    .scaleEffect(0.6)
+                    .frame(width: 16, height: 16)
+            }
             Text(engine.progressMessage)
-                .font(.system(.caption2, design: .monospaced))
+                .font(.system(size: 10, weight: .regular, design: .monospaced))
                 .foregroundColor(.secondary)
                 .lineLimit(1)
             Spacer()
         }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(Color(nsColor: .underPageBackgroundColor).opacity(0.3))
+    }
+
+    private func configLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundColor(.secondary)
+            .gridColumnAlignment(.trailing)
     }
 
     private func startTest(_ kind: TestKind) {

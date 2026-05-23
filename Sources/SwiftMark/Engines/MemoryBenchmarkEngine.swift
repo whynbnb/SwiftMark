@@ -80,7 +80,12 @@ class MemoryBenchmarkEngine: ObservableObject {
                 guard !stopped else { break }
                 await sendProgress(kind: kind, isRead: isRead, preparing: true, run: 0, of: 0)
 
-                let prepResult = cm_prep(testSize)
+                let prepResult = await withCheckedContinuation { (continuation: CheckedContinuation<Int32, Never>) in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let r = cm_prep(testSize)
+                        continuation.resume(returning: r)
+                    }
+                }
                 if prepResult != 0 {
                     progressMessage = "Error: memmark prep failed (\(prepResult))"
                     return
@@ -102,12 +107,22 @@ class MemoryBenchmarkEngine: ObservableObject {
                     for op in MemOperationType.allCases {
                         guard !stopped else { break }
                         let kindEnum = cmKindFrom(op)
-                        let gbps = cm_memmark(sr, rw, testSize, nt, blockSize, kindEnum, value)
+                        let gbps = await withCheckedContinuation { (continuation: CheckedContinuation<Float, Never>) in
+                            DispatchQueue.global(qos: .userInitiated).async {
+                                let r = cm_memmark(sr, rw, testSize, nt, blockSize, kindEnum, value)
+                                continuation.resume(returning: r)
+                            }
+                        }
                         scoreArrays[op.rawValue]?.append(gbps)
                     }
                 }
 
-                _ = cm_cleanup()
+                _ = await withCheckedContinuation { (continuation: CheckedContinuation<Int32, Never>) in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let r = cm_cleanup()
+                        continuation.resume(returning: r)
+                    }
+                }
 
                 if !stopped {
                     var medianScores: [String: Float] = [:]
