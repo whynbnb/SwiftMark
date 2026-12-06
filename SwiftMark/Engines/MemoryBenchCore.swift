@@ -151,7 +151,10 @@ final class MemoryBenchCore: @unchecked Sendable {
     private var randomBytes: UnsafeMutableRawPointer?
     private var testSize = 0
 
-    private static let targetSampleBytes = 4 * 1024 * 1024 * 1024
+    private static let targetSampleSeconds = 0.12
+    private static let maxPasses = 512
+
+    private var calibratedPasses: [SampleKey: Int] = [:]
 
     private let kernels: Kernels
     private let timebase: Double
@@ -269,7 +272,21 @@ final class MemoryBenchCore: @unchecked Sendable {
 
     // MARK: Measurement
 
-    /// Runs one memory benchmark pass and returns GB/s.
+    private struct SampleKey: Hashable {
+        var size: Int
+        var blockSize: Int
+        var threadCount: Int
+        var kind: UInt32
+        var isRead: Bool
+        var isRandomAccess: Bool
+        var isRandomValue: Bool
+    }
+
+    /// Runs a memory benchmark sample and returns GB/s.
+    ///
+    /// The first call for a configuration times one pass, then repeats the scan
+    /// so the sample lasts about `targetSampleSeconds`. The probe doubles as a
+    /// warm-up, and later calls reuse the calibrated pass count.
     func measure(
         sequential: MemorySequential,
         access: MemoryAccess,
@@ -297,13 +314,80 @@ final class MemoryBenchCore: @unchecked Sendable {
             }
         }
 
+        let key = SampleKey(
+            size: size,
+            blockSize: blockSize,
+            threadCount: threadCount,
+            kind: kind.rawValue,
+            isRead: isRead,
+            isRandomAccess: sequential == .random,
+            isRandomValue: pattern == .random
+        )
+
+        if let passes = calibratedPasses[key] {
+            return runSample(
+                sequential: sequential,
+                access: access,
+                size: size,
+                threadCount: threadCount,
+                blockSize: blockSize,
+                kind: kind,
+                passes: passes
+            ).gbps
+        }
+
+        let probe = runSample(
+            sequential: sequential,
+            access: access,
+            size: size,
+            threadCount: threadCount,
+            blockSize: blockSize,
+            kind: kind,
+            passes: 1
+        )
+        guard probe.seconds > 0 else {
+            return probe.gbps
+        }
+
+        let passes = max(
+            1,
+            min(Self.maxPasses, Int((Self.targetSampleSeconds / probe.seconds).rounded()))
+        )
+        calibratedPasses[key] = passes
+
+        if passes == 1 {
+            return probe.gbps
+        }
+
+        return runSample(
+            sequential: sequential,
+            access: access,
+            size: size,
+            threadCount: threadCount,
+            blockSize: blockSize,
+            kind: kind,
+            passes: passes
+        ).gbps
+    }
+
+    private func runSample(
+        sequential: MemorySequential,
+        access: MemoryAccess,
+        size: Int,
+        threadCount: Int,
+        blockSize: Int,
+        kind: MemoryKind,
+        passes: Int
+    ) -> (gbps: Float, seconds: Double) {
+        guard let wired, let buf else {
+            return (0, 0)
+        }
+
+        let isRead = access == .read
         let limit = size / blockSize
-        // One 512 MiB pass at ~60 GB/s is only ~8 ms, which is too short to
-        // average out scheduler and frequency noise. Repeat the scan until the
-        // sample covers roughly 4 GiB of traffic. The block index wraps with a
-        // mask (or a modulo for non-power-of-two sizes), so no pass barrier is
-        // needed and the access order is the single-pass order repeated.
-        let passes = max(1, Self.targetSampleBytes / size)
+        // The block index wraps with a mask because the test and block sizes
+        // are powers of two, so the access order is the single-pass order
+        // repeated and no per-pass barrier is needed.
         let wrapMask = (limit & (limit - 1)) == 0 ? limit - 1 : 0
         let gate = UnsafeMutablePointer<Atomic<Bool>>.allocate(capacity: 1)
         gate.initialize(to: Atomic(false))
@@ -383,7 +467,7 @@ final class MemoryBenchCore: @unchecked Sendable {
             for i in 0..<created {
                 pthread_join(threads[i]!, nil)
             }
-            return 0
+            return (0, 0)
         }
 
         memoryTimingFence()
@@ -403,8 +487,10 @@ final class MemoryBenchCore: @unchecked Sendable {
         }
 
         let seconds = Double(end - start) * timebase / 1_000_000_000.0
-        guard seconds > 0 else { return 0 }
-        return Float(Double(size * passes) / seconds / 1_000_000_000.0)
+        guard seconds > 0 else {
+            return (0, 0)
+        }
+        return (Float(Double(size * passes) / seconds / 1_000_000_000.0), seconds)
     }
 
     // MARK: Kernels
