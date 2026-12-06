@@ -40,6 +40,7 @@ x86_64) require inline assembly that Swift cannot express:
 - arm64: `tbread`, `ntbread`, `tbzero`, `ntbzero`
 - x86_64: the same four plus SSE4.1 / AVX2 variants and `rbread` / `rbzero`
 - `memzero` (a `bzero` wrapper used by the memmove write test)
+- `memmark_timing_fence` (`dsb ish; isb` on arm64, `mfence` on x86_64)
 
 `swift_atomic.c` provides small C11 atomics for the disk engine.
 
@@ -73,6 +74,13 @@ the measurement:
 - Worker threads are created before timing starts and wait on an atomic gate.
   The clock runs from gate release until the last worker signals completion via
   a condition variable, so thread creation and `pthread_join` are excluded.
+- Workers request `QOS_CLASS_USER_INTERACTIVE` so macOS prefers performance
+  cores; root uses `SCHED_FIFO` instead, because a scheduling-priority call
+  opts the thread out of the QoS system.
+- `memmark_timing_fence` runs before the start timestamp, before the end
+  timestamp and before each worker reports completion. On arm64 this is
+  `dsb ish; isb`, which drains pending stores, so non-temporal writes are
+  finished before the clock stops.
 - Work is dispatched to a background queue so the main thread and UI stay
   responsive.
 

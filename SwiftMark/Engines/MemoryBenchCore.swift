@@ -53,6 +53,9 @@ func kernelMemzero(
     _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
 ) -> UnsafeMutableRawPointer?
 
+@_silgen_name("memmark_timing_fence")
+func memoryTimingFence()
+
 @_silgen_name("tbread")
 func kernelTbread(
     _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
@@ -360,6 +363,7 @@ final class MemoryBenchCore: @unchecked Sendable {
             return 0
         }
 
+        memoryTimingFence()
         let start = mach_absolute_time()
         gate.pointee.store(true, ordering: .sequentiallyConsistent)
 
@@ -368,6 +372,7 @@ final class MemoryBenchCore: @unchecked Sendable {
             pthread_cond_wait(doneCond, doneMutex)
         }
         pthread_mutex_unlock(doneMutex)
+        memoryTimingFence()
         let end = mach_absolute_time()
 
         for i in 0..<created {
@@ -475,23 +480,28 @@ private func markDone(_ context: WorkerContext) {
     pthread_mutex_unlock(context.doneMutex)
 }
 
-private func setMaxPriority(euid: uid_t) {
-    var policy: Int32 = 0
-    var param = sched_param()
-    let tid = pthread_self()
-    guard pthread_getschedparam(tid, &policy, &param) == 0 else {
-        return
-    }
+private func configureThread(euid: uid_t) {
     if euid == 0 {
+        var policy: Int32 = 0
+        var param = sched_param()
+        let tid = pthread_self()
+        guard pthread_getschedparam(tid, &policy, &param) == 0 else {
+            return
+        }
         policy = SCHED_FIFO
+        param.sched_priority = sched_get_priority_max(policy)
+        _ = pthread_setschedparam(tid, policy, &param)
+    } else {
+        // Apple recommends QoS classes over pthread_setschedparam on Apple
+        // silicon. A priority call would opt the thread out of the QoS system
+        // and the scheduler could keep it on an efficiency core.
+        _ = pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0)
     }
-    param.sched_priority = sched_get_priority_max(policy)
-    _ = pthread_setschedparam(tid, policy, &param)
 }
 
 private func sequentialReadWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
     let context = raw.assumingMemoryBound(to: WorkerContext.self).pointee
-    setMaxPriority(euid: context.euid)
+    configureThread(euid: context.euid)
     waitForStart(context)
 
     let perThread = context.limit / context.threadCount
@@ -500,13 +510,14 @@ private func sequentialReadWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutab
         let bi = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
         _ = context.op(dst, context.wired.advanced(by: context.blockSize * bi), context.blockSize)
     }
+    memoryTimingFence()
     markDone(context)
     return nil
 }
 
 private func sequentialWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
     let context = raw.assumingMemoryBound(to: WorkerContext.self).pointee
-    setMaxPriority(euid: context.euid)
+    configureThread(euid: context.euid)
     waitForStart(context)
 
     let perThread = context.limit / context.threadCount
@@ -515,13 +526,14 @@ private func sequentialWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMuta
         let bi = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
         _ = context.op(context.wired.advanced(by: context.blockSize * bi), src, context.blockSize)
     }
+    memoryTimingFence()
     markDone(context)
     return nil
 }
 
 private func randomReadWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
     let context = raw.assumingMemoryBound(to: WorkerContext.self).pointee
-    setMaxPriority(euid: context.euid)
+    configureThread(euid: context.euid)
     waitForStart(context)
 
     let perThread = context.limit / context.threadCount
@@ -532,13 +544,14 @@ private func randomReadWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRa
             _ = context.op(dst, context.wired.advanced(by: Int(offsets[bi])), context.blockSize)
         }
     }
+    memoryTimingFence()
     markDone(context)
     return nil
 }
 
 private func randomWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
     let context = raw.assumingMemoryBound(to: WorkerContext.self).pointee
-    setMaxPriority(euid: context.euid)
+    configureThread(euid: context.euid)
     waitForStart(context)
 
     let perThread = context.limit / context.threadCount
@@ -549,6 +562,7 @@ private func randomWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableR
             _ = context.op(context.wired.advanced(by: Int(offsets[bi])), src, context.blockSize)
         }
     }
+    memoryTimingFence()
     markDone(context)
     return nil
 }

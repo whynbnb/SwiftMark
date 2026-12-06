@@ -648,3 +648,21 @@ void *memzero(void *dst, const void *src, size_t bs)
     bzero(dst, bs);
     return dst;
 }
+
+//
+// Timing barrier used by the Swift benchmark core before reading the start /
+// end timestamps and by every worker before reporting completion. `dsb ish`
+// waits for prior memory accesses to complete, so the measurement includes the
+// drain of non-temporal stores instead of stopping while they are still in
+// flight. `isb` keeps the timestamp read ordered after the barrier.
+//
+void memmark_timing_fence(void)
+{
+#if defined(__aarch64__)
+    __asm__ __volatile__("dsb ish\n\tisb" ::: "memory");
+#elif defined(__x86_64__)
+    __asm__ __volatile__("mfence" ::: "memory");
+#else
+    __sync_synchronize();
+#endif
+}
