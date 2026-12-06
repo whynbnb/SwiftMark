@@ -1,10 +1,10 @@
-// swift-tools-version: 5.9
+// swift-tools-version: 6.0
 
 import PackageDescription
 
 let package = Package(
     name: "SwiftMark",
-    platforms: [.macOS(.v13)],
+    platforms: [.macOS(.v15)],
     products: [
         .executable(name: "SwiftMark", targets: ["SwiftMark"]),
     ],
@@ -13,6 +13,10 @@ let package = Package(
             name: "SwiftMark",
             dependencies: ["CMemmark"],
             path: "SwiftMark",
+            exclude: ["Info.plist"],
+            swiftSettings: [
+                .swiftLanguageMode(.v6),
+            ],
             linkerSettings: [
                 .linkedFramework("DiskArbitration"),
                 .linkedFramework("IOKit"),

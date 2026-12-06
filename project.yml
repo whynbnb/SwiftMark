@@ -2,13 +2,14 @@ name: SwiftMark
 options:
   bundleIdPrefix: com.swiftmark
   deploymentTarget:
-    macOS: "13.0"
+    macOS: "15.0"
   createIntermediateGroups: true
 
 settings:
   base:
-    SWIFT_VERSION: "5.9"
-    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "15.0"
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGNING_REQUIRED: "NO"
     CODE_SIGNING_ALLOWED: "NO"
@@ -40,7 +41,7 @@ targets:
       path: SwiftMark/Info.plist
       properties:
         CFBundleDisplayName: SwiftMark
-        LSMinimumSystemVersion: "13.0"
+        LSMinimumSystemVersion: "15.0"
         NSHighResolutionCapable: true
         LSApplicationCategoryType: public.app-category.utilities
 

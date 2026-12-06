@@ -6,6 +6,12 @@ private func swiftVMMakeTag(_ tag: Int32) -> Int32 {
     return tag << 24
 }
 
+/// Wraps a raw pointer so it can be captured by `@Sendable` closures.
+/// The benchmark engine guarantees the pointed-to memory outlives the work.
+private struct UnsafeSendable<T>: @unchecked Sendable {
+    let value: T
+}
+
 struct DiskTestResult {
     let kind: TestKind
     let isRead: Bool
@@ -72,6 +78,7 @@ class DiskBenchmarkEngine: ObservableObject {
     private var isStopped: Bool { _stopped }
 
     private func runBenchmark(cfg: Config, stoppedPtr: UnsafeMutablePointer<Bool>) async {
+        let stopped = UnsafeSendable(value: stoppedPtr)
         let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "measuring storage performance")
         defer { ProcessInfo.processInfo.endActivity(activity) }
 
@@ -147,7 +154,7 @@ class DiskBenchmarkEngine: ObservableObject {
                                 isRead: isRead,
                                 isRandom: isRandom,
                                 duration: cfg.duration,
-                                stopped: stoppedPtr
+                                stopped: stopped.value
                             )
                             continuation.resume(returning: result)
                         }
@@ -258,9 +265,11 @@ private enum DiskBenchmarkRunner {
 
     // MARK: - Wire/Unwire memory
 
-    private static var wiredMemory: UnsafeMutableRawPointer?
-    private static var randomSegmentMemory: UnsafeMutablePointer<UInt32>?
-    private static var randomSegSize: Int = 0
+    // These buffers are set up before the worker threads start and torn down
+    // after they are joined, so access is externally serialized by the engine.
+    nonisolated(unsafe) private static var wiredMemory: UnsafeMutableRawPointer?
+    nonisolated(unsafe) private static var randomSegmentMemory: UnsafeMutablePointer<UInt32>?
+    nonisolated(unsafe) private static var randomSegSize: Int = 0
 
     static func wire(testSize: UInt64, isRandom: Bool) {
         let prot = PROT_READ | PROT_WRITE
