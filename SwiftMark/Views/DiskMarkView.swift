@@ -31,6 +31,7 @@ struct DiskMarkView: View {
     var body: some View {
         VStack(spacing: 0) {
             systemInfoBar
+            SystemConditionBanner()
             Divider()
 
             ScrollView(.vertical, showsIndicators: false) {

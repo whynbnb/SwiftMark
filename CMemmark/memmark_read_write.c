@@ -16,6 +16,8 @@
 
 // bzero
 #include <strings.h>
+#include <stdint.h>
+#include <string.h>
 
 #ifdef __arm64__
 
@@ -168,6 +170,48 @@ void *ntbzero(void *dst, const void *src, size_t bs)
         : "memory" /* clobbered */
     );
 #endif
+    return dst;
+}
+
+// temporal pattern write: broadcast the 64-bit word at src across the block
+void *tbpattern(void *dst, const void *src, size_t bs)
+{
+    uint64_t pattern;
+    memcpy(&pattern, src, sizeof(pattern));
+    void *p = dst;
+    __asm__ __volatile__ (
+        "dup     v0.2d, %4\n"
+        "BPAT1_%=:\n"
+        "stp     q0, q0, [%0]\n"
+        "stp     q0, q0, [%0, #0x20]\n"
+        "add     %0, %0, #0x40\n"
+        "subs    %1, %1, #0x40\n"
+        "b.hi    BPAT1_%=\n"
+        : "=r"(p) /* %0 */, "=r"(bs) /* %1 */ /* output */
+        : "0"(p) /* %2 */, "1"(bs) /* %3 */, "r"(pattern) /* %4 */ /* input */
+        : "v0", "memory" /* clobbered */
+    );
+    return dst;
+}
+
+// non-temporal pattern write
+void *ntbpattern(void *dst, const void *src, size_t bs)
+{
+    uint64_t pattern;
+    memcpy(&pattern, src, sizeof(pattern));
+    void *p = dst;
+    __asm__ __volatile__ (
+        "dup     v0.2d, %4\n"
+        "BPAT1_%=:\n"
+        "stnp    q0, q0, [%0]\n"
+        "stnp    q0, q0, [%0, #0x20]\n"
+        "add     %0, %0, #0x40\n"
+        "subs    %1, %1, #0x40\n"
+        "b.hi    BPAT1_%=\n"
+        : "=r"(p) /* %0 */, "=r"(bs) /* %1 */ /* output */
+        : "0"(p) /* %2 */, "1"(bs) /* %3 */, "r"(pattern) /* %4 */ /* input */
+        : "v0", "memory" /* clobbered */
+    );
     return dst;
 }
 #endif

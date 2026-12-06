@@ -147,5 +147,9 @@ enum L10n {
         "Failed to write the test file.": "无法写入测试文件。",
         "I/O error (error %d).": "I/O 错误（错误 %d）。",
         "Memory prepare failed (error %d).": "内存测试准备失败（错误 %d）。",
+
+        // Environment warnings
+        "Low Power Mode is on. Results may be lower than normal.": "低电量模式已开启，性能结果可能偏低。",
+        "The system is thermally throttled. Results may be lower than normal.": "系统因温度过高而降频，性能结果可能偏低。",
     ]
 }

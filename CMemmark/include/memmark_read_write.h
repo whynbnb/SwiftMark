@@ -52,6 +52,11 @@ void *ntbread(void *dst, const void *src, size_t len);
 void *tbzero(void *dst, const void *src, size_t len);
 void *ntbzero(void *dst, const void *src, size_t len);
 
+#ifdef __arm64__
+void *tbpattern(void *dst, const void *src, size_t len);
+void *ntbpattern(void *dst, const void *src, size_t len);
+#endif
+
 // wrapper for bzero with the memmove interface
 void *memzero(void *dst, const void *src, size_t len);
 

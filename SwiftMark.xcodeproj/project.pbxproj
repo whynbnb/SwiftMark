@@ -17,6 +17,7 @@
 		640B93B280A4C74FE26F1592 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91BA47400649938FBBCD3BCB /* SettingsView.swift */; };
 		7889469E9B444E21572235F8 /* DiskBenchmarkEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F146430BA9D638879D6464F2 /* DiskBenchmarkEngine.swift */; };
 		80DF6EEF6F699FD47ECCC301 /* swift_atomic.c in Sources */ = {isa = PBXBuildFile; fileRef = 23F523800AAA20AFAF8E2A6D /* swift_atomic.c */; };
+		923299AACFC19AA961AC34B3 /* SystemConditionBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = A12023EC9FB1E45A2EBCFC6E /* SystemConditionBanner.swift */; };
 		936C609DDBD3D8FD8002F599 /* ResultCellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB99698CE10B4895AA2EF3A4 /* ResultCellView.swift */; };
 		A5B8AD201CAFEE00F4E1E61E /* MemoryMarkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 226D3FC3D7ECFF5A1A95B789 /* MemoryMarkView.swift */; };
 		AD66740CCFCC6579356699C3 /* Common.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC87DC0BFC4FF0BAD9E670AE /* Common.swift */; };
@@ -70,6 +71,7 @@
 		8FABD1220E43DC361BCCB2DB /* AboutPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutPanel.swift; sourceTree = "<group>"; };
 		91BA47400649938FBBCD3BCB /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		9589C06AB8DDF3552B2AE2BE /* SwiftMarkApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftMarkApp.swift; sourceTree = "<group>"; };
+		A12023EC9FB1E45A2EBCFC6E /* SystemConditionBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemConditionBanner.swift; sourceTree = "<group>"; };
 		A5911ED4BAD756D5F3391EBC /* MemoryBenchmarkEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryBenchmarkEngine.swift; sourceTree = "<group>"; };
 		AAFD5DE5C636160BFA38F5F7 /* MemoryBenchCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryBenchCore.swift; sourceTree = "<group>"; };
 		B0F96F629E90908965E244B4 /* SwiftMark.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftMark.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -162,6 +164,7 @@
 			children = (
 				4EB932BBDAF2190398FF1EE2 /* BenchmarkButton.swift */,
 				DB99698CE10B4895AA2EF3A4 /* ResultCellView.swift */,
+				A12023EC9FB1E45A2EBCFC6E /* SystemConditionBanner.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -310,6 +313,7 @@
 				936C609DDBD3D8FD8002F599 /* ResultCellView.swift in Sources */,
 				640B93B280A4C74FE26F1592 /* SettingsView.swift in Sources */,
 				D27B9647C8728D0BE6486367 /* SwiftMarkApp.swift in Sources */,
+				923299AACFC19AA961AC34B3 /* SystemConditionBanner.swift in Sources */,
 				509FE49C6469F8964D4337C3 /* SystemInfo.swift in Sources */,
 				F4CC33CB2E2E82BB10998D59 /* VolumeManager.swift in Sources */,
 			);

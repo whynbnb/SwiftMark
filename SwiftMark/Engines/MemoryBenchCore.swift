@@ -76,6 +76,18 @@ func kernelNtbzero(
     _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
 ) -> UnsafeMutableRawPointer?
 
+#if arch(arm64)
+@_silgen_name("tbpattern")
+func kernelTbpattern(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("ntbpattern")
+func kernelNtbpattern(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+#endif
+
 #if arch(x86_64)
 @_silgen_name("tbread_avx2")
 func kernelTbreadAvx2(
@@ -438,9 +450,9 @@ final class MemoryBenchCore: @unchecked Sendable {
 #else
         return Kernels(
             temporalRead: kernelTbread,
-            temporalWrite: kernelTbzero,
+            temporalWrite: kernelTbpattern,
             nonTemporalRead: kernelNtbread,
-            nonTemporalWrite: kernelNtbzero
+            nonTemporalWrite: kernelNtbpattern
         )
 #endif
     }
