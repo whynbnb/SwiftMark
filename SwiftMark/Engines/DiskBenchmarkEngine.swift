@@ -360,7 +360,10 @@ private enum DiskBenchmarkRunner {
 
     private static let kiB: UInt64 = 1024
     private static let mbDivisor: Double = 1_000_000.0
-    private static let wiredSize: UInt64 = 1 * 1024 * 1024 // 1 MiB
+    // A larger buffer gives each thread independent data slices, which avoids
+    // hammering one cache-resident block and reduces SSD dedup/compression
+    // effects on write tests.
+    private static let wiredSize: UInt64 = 8 * 1024 * 1024 // 8 MiB
 
     // MARK: - Wire/Unwire memory
 
@@ -470,6 +473,13 @@ private enum DiskBenchmarkRunner {
                     if written != ssize_t(wiredSize) {
                         writeError = written == -1 ? errno : EIO
                         break
+                    }
+                }
+                let tail = Int(testSize % wiredSize)
+                if writeError == 0, tail > 0 {
+                    let written = pwrite(writeFd, w, tail, off_t(segments) * off_t(wiredSize))
+                    if written != ssize_t(tail) {
+                        writeError = written == -1 ? errno : EIO
                     }
                 }
             } else {
@@ -583,7 +593,11 @@ private enum DiskBenchmarkRunner {
         for ptr in threadInfoPtrs { ptr.deallocate() }
 
         if !isRead {
-            _ = fsync(fd)
+            // fsync() does not necessarily flush the drive's volatile cache.
+            // F_FULLFSYNC asks the device to commit the data to stable storage.
+            if fcntl(fd, F_FULLFSYNC) != 0 {
+                _ = fsync(fd)
+            }
         }
 
         let end = mach_absolute_time()
@@ -693,12 +707,18 @@ private func diskTestThread(_ arg: UnsafeMutableRawPointer) -> UnsafeMutableRawP
             offset = UInt64(rs[s])
         }
 
+        // Rotate through slices of the shared buffer so concurrent threads do
+        // not all read into / write from the same cache lines.
+        let slotCount = max(1, Int(info.wiredSize / info.blockSize))
+        let slot = s % slotCount
+        let buffer = info.wired.advanced(by: slot * Int(info.blockSize))
+
         let fileOffset = off_t(offset * info.blockSize)
         let ss: ssize_t
         if info.isRead {
-            ss = pread(info.fd, info.wired, Int(info.blockSize), fileOffset)
+            ss = pread(info.fd, buffer, Int(info.blockSize), fileOffset)
         } else {
-            ss = pwrite(info.fd, info.wired, Int(info.blockSize), fileOffset)
+            ss = pwrite(info.fd, buffer, Int(info.blockSize), fileOffset)
         }
 
         if ss < ssize_t(info.blockSize) {

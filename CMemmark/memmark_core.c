@@ -84,6 +84,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdatomic.h>
+#include <sched.h>
 #include <string.h>
 #include <ctype.h>
 #include <unistd.h>
@@ -121,7 +122,30 @@ typedef struct {
     size_t limit;  // number of blocks
     memmove_t opFunc;
     MM_KIND kind;
+    atomic_int *startGate;
+    size_t *doneCount;
+    pthread_mutex_t *doneMutex;
+    pthread_cond_t *doneCond;
 } mm_thread_info;
+
+static inline void mm_wait_for_start(mm_thread_info *ti)
+{
+    while (atomic_load(ti->startGate) == 0)
+    {
+        sched_yield();
+    }
+}
+
+static inline void mm_mark_done(mm_thread_info *ti)
+{
+    pthread_mutex_lock(ti->doneMutex);
+    (*ti->doneCount)++;
+    if (*ti->doneCount == ti->nt)
+    {
+        pthread_cond_signal(ti->doneCond);
+    }
+    pthread_mutex_unlock(ti->doneMutex);
+}
 
 //
 // TODO: variables that get accessed by the read/write test should be on a wired memory block.
@@ -350,6 +374,7 @@ static void sequentialReadThread(void *p)
     setMaxPriority();
 
     mm_thread_info *ti = (mm_thread_info *)p;
+    mm_wait_for_start(ti);
     size_t t = ti->ti;
     size_t nt = ti->nt;
     size_t bs = ti->bs;
@@ -379,6 +404,7 @@ static void sequentialReadThread(void *p)
         opFunc(dst, wired + bs * bi, bs);
     }
 
+    mm_mark_done(ti);
     pthread_exit(0);
 }
 
@@ -387,6 +413,7 @@ static void sequentialWriteThread(void *p)
     setMaxPriority();
 
     mm_thread_info *ti = (mm_thread_info *)p;
+    mm_wait_for_start(ti);
     size_t t = ti->ti;
     size_t nt = ti->nt;
     size_t bs = ti->bs;
@@ -399,6 +426,7 @@ static void sequentialWriteThread(void *p)
         opFunc(wired + bs * bi, src, bs);
     }
 
+    mm_mark_done(ti);
     pthread_exit(0);
 }
 
@@ -407,6 +435,7 @@ static void random4KReadThread(void *p)
     setMaxPriority();
 
     mm_thread_info *ti = (mm_thread_info *)p;
+    mm_wait_for_start(ti);
     size_t t = ti->ti;
     size_t nt = ti->nt;
     size_t bs = ti->bs;
@@ -419,6 +448,7 @@ static void random4KReadThread(void *p)
         opFunc(dst, wired + random4KOffsets[bi], bs);
     }
 
+    mm_mark_done(ti);
     pthread_exit(0);
 }
 
@@ -427,6 +457,7 @@ static void random4KWriteThread(void *p)
     setMaxPriority();
 
     mm_thread_info *ti = (mm_thread_info *)p;
+    mm_wait_for_start(ti);
     size_t t = ti->ti;
     size_t nt = ti->nt;
     size_t bs = ti->bs;
@@ -439,6 +470,7 @@ static void random4KWriteThread(void *p)
         opFunc(wired + random4KOffsets[bi], src, bs);
     }
 
+    mm_mark_done(ti);
     pthread_exit(0);
 }
 
@@ -772,6 +804,12 @@ float mm_memmark(MM_SEQ_RANDOM seqRandom, MM_READ_WRITE readWrite, size_t size, 
     pthread_t threads[nt];
     mm_thread_info ti[nt];
     size_t limit = size / bs;
+    atomic_int startGate = 0;
+    size_t doneCount = 0;
+    pthread_mutex_t doneMutex;
+    pthread_cond_t doneCond;
+    pthread_mutex_init(&doneMutex, NULL);
+    pthread_cond_init(&doneCond, NULL);
 #if USE_ATOMIC_INCREMENT
     atomicIndex = 0;
 #endif
@@ -784,6 +822,10 @@ float mm_memmark(MM_SEQ_RANDOM seqRandom, MM_READ_WRITE readWrite, size_t size, 
         ti[count].limit = limit;
         ti[count].kind = kind;
         ti[count].opFunc = getOpFunc(kind, readWrite);
+        ti[count].startGate = &startGate;
+        ti[count].doneCount = &doneCount;
+        ti[count].doneMutex = &doneMutex;
+        ti[count].doneCond = &doneCond;
     }
     // select the thread function (sequential read, sequential write, random read, or random write)
     void *threadFunc = (seqRandom == MM_SEQ)?
@@ -794,23 +836,58 @@ float mm_memmark(MM_SEQ_RANDOM seqRandom, MM_READ_WRITE readWrite, size_t size, 
     _mm_mfence();
 #endif
 #endif
-    uint64_t start = mach_absolute_time();
-    // spawn threads
+    // Spawn the worker threads first. They wait on startGate, so thread
+    // creation is not included in the measurement.
+    size_t created = 0;
     for (size_t count = 0; count < nt; count++)
     {
-        pthread_create(&threads[count], NULL, threadFunc, (void *)&ti[count]);
+        if (pthread_create(&threads[created], NULL, threadFunc, (void *)&ti[count]) == 0)
+        {
+            created++;
+        }
+        else
+        {
+            break;
+        }
     }
-    // block until all threads are done
-    for (size_t count = 0; count < nt; count++)
+    if (created != nt)
+    {
+        // Could not create all threads. Release the ones that exist and bail out.
+        atomic_store(&startGate, 1);
+        for (size_t count = 0; count < created; count++)
+        {
+            pthread_join(threads[count], NULL);
+        }
+        pthread_cond_destroy(&doneCond);
+        pthread_mutex_destroy(&doneMutex);
+        return 0.0f;
+    }
+
+    uint64_t start = mach_absolute_time();
+    atomic_store(&startGate, 1);
+    // Wait for every worker to finish its work. This excludes pthread_join
+    // overhead from the measured interval and avoids a busy-wait that would
+    // steal CPU time from the workers.
+    pthread_mutex_lock(&doneMutex);
+    while (doneCount < created)
+    {
+        pthread_cond_wait(&doneCond, &doneMutex);
+    }
+    pthread_mutex_unlock(&doneMutex);
+    uint64_t end = mach_absolute_time();
+
+    // Reap the threads (outside of the measurement).
+    for (size_t count = 0; count < created; count++)
     {
         pthread_join(threads[count], NULL);
     }
+    pthread_cond_destroy(&doneCond);
+    pthread_mutex_destroy(&doneMutex);
 #ifdef __x86_64__
 #if SFENCE_AT_VERY_END
     _mm_sfence();
 #endif
 #endif
-    uint64_t end = mach_absolute_time();
     uint64_t elapsed = end - start;
     // convert absolute time ticks to nanoseconds, then to seconds
     double seconds = elapsed * timebase / 1000000000.0;
