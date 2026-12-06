@@ -37,6 +37,12 @@ private typealias MemoryKernel = @convention(c) (
     UnsafeMutableRawPointer?, UnsafeRawPointer?, Int
 ) -> UnsafeMutableRawPointer?
 
+struct MemorySample {
+    var gbps: Float
+    var seconds: Double
+    var passes: Int
+}
+
 // MM_MAX_THREADS * MM_MAX_BLOCK_SIZE from memmark_core.h
 private let maxThreadCount = 64
 private let maxBufferSize = maxThreadCount * 1024 * 1024
@@ -295,9 +301,9 @@ final class MemoryBenchCore: @unchecked Sendable {
         blockSize: Int,
         kind: MemoryKind,
         pattern: MemoryValuePattern
-    ) -> Float {
+    ) -> MemorySample {
         guard let wired, let buf, size > 0, blockSize > 0, threadCount > 0 else {
-            return 0
+            return MemorySample(gbps: 0, seconds: 0, passes: 0)
         }
 
         let isRead = access == .read
@@ -333,7 +339,7 @@ final class MemoryBenchCore: @unchecked Sendable {
                 blockSize: blockSize,
                 kind: kind,
                 passes: passes
-            ).gbps
+            )
         }
 
         let probe = runSample(
@@ -346,7 +352,7 @@ final class MemoryBenchCore: @unchecked Sendable {
             passes: 1
         )
         guard probe.seconds > 0 else {
-            return probe.gbps
+            return probe
         }
 
         let passes = max(
@@ -356,7 +362,7 @@ final class MemoryBenchCore: @unchecked Sendable {
         calibratedPasses[key] = passes
 
         if passes == 1 {
-            return probe.gbps
+            return probe
         }
 
         return runSample(
@@ -367,7 +373,7 @@ final class MemoryBenchCore: @unchecked Sendable {
             blockSize: blockSize,
             kind: kind,
             passes: passes
-        ).gbps
+        )
     }
 
     private func runSample(
@@ -378,9 +384,9 @@ final class MemoryBenchCore: @unchecked Sendable {
         blockSize: Int,
         kind: MemoryKind,
         passes: Int
-    ) -> (gbps: Float, seconds: Double) {
+    ) -> MemorySample {
         guard let wired, let buf else {
-            return (0, 0)
+            return MemorySample(gbps: 0, seconds: 0, passes: passes)
         }
 
         let isRead = access == .read
@@ -467,7 +473,7 @@ final class MemoryBenchCore: @unchecked Sendable {
             for i in 0..<created {
                 pthread_join(threads[i]!, nil)
             }
-            return (0, 0)
+            return MemorySample(gbps: 0, seconds: 0, passes: passes)
         }
 
         memoryTimingFence()
@@ -488,9 +494,13 @@ final class MemoryBenchCore: @unchecked Sendable {
 
         let seconds = Double(end - start) * timebase / 1_000_000_000.0
         guard seconds > 0 else {
-            return (0, 0)
+            return MemorySample(gbps: 0, seconds: 0, passes: passes)
         }
-        return (Float(Double(size * passes) / seconds / 1_000_000_000.0), seconds)
+        return MemorySample(
+            gbps: Float(Double(size * passes) / seconds / 1_000_000_000.0),
+            seconds: seconds,
+            passes: passes
+        )
     }
 
     // MARK: Kernels

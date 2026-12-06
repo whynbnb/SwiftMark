@@ -4,6 +4,8 @@ struct MemTestResult {
     let kind: TestKind
     let isRead: Bool
     let scores: [String: Float]
+    let sampleSeconds: [String: Double]
+    let passes: [String: Int]
 }
 
 @MainActor
@@ -107,8 +109,12 @@ class MemoryBenchmarkEngine: ObservableObject {
                 }
 
                 var scoreArrays: [String: [Float]] = [:]
+                var timeArrays: [String: [Double]] = [:]
+                var passArrays: [String: [Int]] = [:]
                 for op in MemOperationType.allCases {
                     scoreArrays[op.rawValue] = []
+                    timeArrays[op.rawValue] = []
+                    passArrays[op.rawValue] = []
                 }
 
                 let rw: MemoryAccess = isRead ? .read : .write
@@ -122,7 +128,7 @@ class MemoryBenchmarkEngine: ObservableObject {
                     for op in MemOperationType.allCases {
                         guard !stopped else { break }
                         let kindEnum = memoryKind(from: op)
-                        let gbps = await withCheckedContinuation { (continuation: CheckedContinuation<Float, Never>) in
+                        let sample = await withCheckedContinuation { (continuation: CheckedContinuation<MemorySample, Never>) in
                             DispatchQueue.global(qos: .userInitiated).async {
                                 let r = core.measure(
                                     sequential: sr,
@@ -136,7 +142,9 @@ class MemoryBenchmarkEngine: ObservableObject {
                                 continuation.resume(returning: r)
                             }
                         }
-                        scoreArrays[op.rawValue]?.append(gbps)
+                        scoreArrays[op.rawValue]?.append(sample.gbps)
+                        timeArrays[op.rawValue]?.append(sample.seconds)
+                        passArrays[op.rawValue]?.append(sample.passes)
                     }
                 }
 
@@ -152,8 +160,22 @@ class MemoryBenchmarkEngine: ObservableObject {
                     for (key, values) in scoreArrays {
                         medianScores[key] = values.median
                     }
+                    var medianTimes: [String: Double] = [:]
+                    for (key, values) in timeArrays {
+                        medianTimes[key] = values.median
+                    }
+                    var passes: [String: Int] = [:]
+                    for (key, values) in passArrays {
+                        passes[key] = values.first ?? 0
+                    }
                     let key = "\(kind.rawValue)-\(isRead ? "read" : "write")"
-                    let result = MemTestResult(kind: kind, isRead: isRead, scores: medianScores)
+                    let result = MemTestResult(
+                        kind: kind,
+                        isRead: isRead,
+                        scores: medianScores,
+                        sampleSeconds: medianTimes,
+                        passes: passes
+                    )
                     results[key] = result
                 }
 

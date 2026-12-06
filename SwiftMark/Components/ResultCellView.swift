@@ -4,6 +4,7 @@ struct ResultCellView: View {
     let value: String
     let barFraction: CGFloat
     let isActive: Bool
+    var detail: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -32,6 +33,13 @@ struct ResultCellView: View {
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .foregroundColor(isActive ? .primary : .secondary)
                 .lineLimit(1)
+
+            if let detail {
+                Text(detail)
+                    .font(.system(size: 9, weight: .regular, design: .monospaced))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
         }
     }
 }
@@ -103,14 +111,16 @@ struct MemResultRowView: View {
             ResultCellView(
                 value: readResult != nil ? memValueString(readResult!) : "---",
                 barFraction: readResult != nil ? memBarFraction(readResult!) : 0,
-                isActive: isActive
+                isActive: isActive,
+                detail: readResult != nil ? memDetailString(readResult!) : nil
             )
             .frame(maxWidth: .infinity)
 
             ResultCellView(
                 value: writeResult != nil ? memValueString(writeResult!) : "---",
                 barFraction: writeResult != nil ? memBarFraction(writeResult!) : 0,
-                isActive: isActive
+                isActive: isActive,
+                detail: writeResult != nil ? memDetailString(writeResult!) : nil
             )
             .frame(maxWidth: .infinity)
         }
@@ -125,5 +135,13 @@ struct MemResultRowView: View {
     private func memBarFraction(_ result: MemTestResult) -> CGFloat {
         let v = CGFloat(result.scores[operationType.rawValue] ?? 0)
         return v > 0.1 ? CGFloat(log10(Double(v) * 10.0)) / 5.0 : 0
+    }
+
+    private func memDetailString(_ result: MemTestResult) -> String? {
+        guard let passes = result.passes[operationType.rawValue], passes > 0,
+              let seconds = result.sampleSeconds[operationType.rawValue], seconds > 0 else {
+            return nil
+        }
+        return String(format: "%d× · %.0f ms", passes, seconds * 1000)
     }
 }
