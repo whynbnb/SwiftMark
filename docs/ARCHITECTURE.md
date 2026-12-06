@@ -81,12 +81,13 @@ the measurement:
   timestamp and before each worker reports completion. On arm64 this is
   `dsb ish; isb`, which drains pending stores, so non-temporal writes are
   finished before the clock stops.
-- Each configuration is calibrated once: the first call times a single pass
-  and then repeats the scan so a measured sample lasts about 120 ms. The probe
-  doubles as a warm-up and later iterations reuse the calibrated pass count.
-  The block index wraps with a mask (the test sizes and block sizes are powers
-  of two), so the access order is the single-pass order repeated and no
-  per-pass barrier is required.
+- Each configuration is calibrated once: the first call times at least 1 GiB
+  (repeating the scan as needed) to estimate the per-pass time, then repeats
+  the scan so a measured sample lasts about 120 ms. The probe doubles as a
+  warm-up and later iterations reuse the calibrated pass count. The block index
+  wraps with a mask (the test sizes and block sizes are powers of two), so the
+  access order is the single-pass order repeated and no per-pass barrier is
+  required.
 - Work is dispatched to a background queue so the main thread and UI stay
   responsive.
 

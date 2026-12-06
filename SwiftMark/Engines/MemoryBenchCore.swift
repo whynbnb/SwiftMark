@@ -159,6 +159,7 @@ final class MemoryBenchCore: @unchecked Sendable {
     private var testSize = 0
 
     private static let targetSampleSeconds = 0.12
+    private static let minCalibrationBytes = 1024 * 1024 * 1024
     private static let maxPasses = 512
 
     private var calibratedPasses: [SampleKey: Int] = [:]
@@ -344,6 +345,9 @@ final class MemoryBenchCore: @unchecked Sendable {
             )
         }
 
+        // A single small pass is only a few milliseconds and gives a noisy
+        // estimate. Probe at least 512 MiB so the pass count is stable.
+        let probePasses = max(1, Self.minCalibrationBytes / size)
         let probe = runSample(
             sequential: sequential,
             access: access,
@@ -351,7 +355,7 @@ final class MemoryBenchCore: @unchecked Sendable {
             threadCount: threadCount,
             blockSize: blockSize,
             kind: kind,
-            passes: 1,
+            passes: probePasses,
             pattern: pattern
         )
         guard probe.seconds > 0 else {
@@ -361,13 +365,14 @@ final class MemoryBenchCore: @unchecked Sendable {
             return probe
         }
 
+        let perPassSeconds = probe.seconds / Double(probePasses)
         let passes = max(
             1,
-            min(Self.maxPasses, Int((Self.targetSampleSeconds / probe.seconds).rounded()))
+            min(Self.maxPasses, Int((Self.targetSampleSeconds / perPassSeconds).rounded()))
         )
         calibratedPasses[key] = passes
 
-        if passes == 1 {
+        if passes == probePasses {
             return probe
         }
 
