@@ -1,0 +1,68 @@
+name: SwiftMark
+options:
+  bundleIdPrefix: com.swiftmark
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+
+targets:
+  SwiftMark:
+    type: application
+    platform: macOS
+    sources:
+      - path: SwiftMark
+    dependencies:
+      - target: CMemmark
+      - sdk: DiskArbitration.framework
+      - sdk: IOKit.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.swiftmark.SwiftMark
+        PRODUCT_NAME: SwiftMark
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        ENABLE_HARDENED_RUNTIME: "NO"
+        ENABLE_APP_SANDBOX: "NO"
+      configs:
+        Debug:
+          SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+        Release:
+          SWIFT_OPTIMIZATION_LEVEL: "-O"
+    info:
+      path: SwiftMark/Info.plist
+      properties:
+        CFBundleDisplayName: SwiftMark
+        LSMinimumSystemVersion: "13.0"
+        NSHighResolutionCapable: true
+        LSApplicationCategoryType: public.app-category.utilities
+
+  CMemmark:
+    type: library.static
+    platform: macOS
+    sources:
+      - path: CMemmark
+    settings:
+      base:
+        PRODUCT_NAME: CMemmark
+        HEADER_SEARCH_PATHS:
+          - "$(SRCROOT)/CMemmark/include"
+        GCC_C_LANGUAGE_STANDARD: c11
+        CLANG_C_LANGUAGE_STANDARD: c11
+
+schemes:
+  SwiftMark:
+    build:
+      targets:
+        SwiftMark: all
+    run:
+      config: Debug
+    archive:
+      config: Release

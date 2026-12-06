@@ -12,7 +12,7 @@ let package = Package(
         .executableTarget(
             name: "SwiftMark",
             dependencies: ["CMemmark"],
-            path: "Sources/SwiftMark",
+            path: "SwiftMark",
             linkerSettings: [
                 .linkedFramework("DiskArbitration"),
                 .linkedFramework("IOKit"),
@@ -23,9 +23,9 @@ let package = Package(
         .target(
             name: "CMemmark",
             dependencies: [],
-            path: "Sources/CMemmark",
+            path: "CMemmark",
             cSettings: [
-                .headerSearchPath("."),
+                .headerSearchPath("include"),
             ]
         ),
     ],

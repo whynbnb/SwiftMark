@@ -1,0 +1,567 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		02A7488143D4E6F86890E12A /* DiskMarkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBDD8823C23EC28300C0868F /* DiskMarkView.swift */; };
+		28C2CE271562A8977E6B72E4 /* libCMemmark.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 2FF25DFBAF1FCFD427B7203A /* libCMemmark.a */; };
+		299C2F25F3F7D97D91484322 /* MemoryBenchmarkEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5911ED4BAD756D5F3391EBC /* MemoryBenchmarkEngine.swift */; };
+		2DA5158900F6E82FBEA8AEA2 /* DiskArbitration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7BF86167BF933E073A9D6543 /* DiskArbitration.framework */; };
+		3E48708A5F1AEC84F6A18455 /* memmark_read_write.h in CopyFiles */ = {isa = PBXBuildFile; fileRef = F0778D874A31F9EECCA036DA /* memmark_read_write.h */; };
+		509FE49C6469F8964D4337C3 /* SystemInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 648B3366EC1D5F0A8C26F8C3 /* SystemInfo.swift */; };
+		6FAD3D9CAA95C417878724C7 /* CMemmarkBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF2B3CDAB783A072CEC4AC4D /* CMemmarkBridge.swift */; };
+		7889469E9B444E21572235F8 /* DiskBenchmarkEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F146430BA9D638879D6464F2 /* DiskBenchmarkEngine.swift */; };
+		80DF6EEF6F699FD47ECCC301 /* swift_atomic.c in Sources */ = {isa = PBXBuildFile; fileRef = 23F523800AAA20AFAF8E2A6D /* swift_atomic.c */; };
+		9324299072DD638353B7C9FC /* memmark_core.c in Sources */ = {isa = PBXBuildFile; fileRef = B5F82F6B5CDE12A869A36A8B /* memmark_core.c */; };
+		936C609DDBD3D8FD8002F599 /* ResultCellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB99698CE10B4895AA2EF3A4 /* ResultCellView.swift */; };
+		9B25EF78A2582C85B929BA4C /* memmark_core.h in CopyFiles */ = {isa = PBXBuildFile; fileRef = F65BB9D4F0F651474B66C04E /* memmark_core.h */; };
+		A5B8AD201CAFEE00F4E1E61E /* MemoryMarkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 226D3FC3D7ECFF5A1A95B789 /* MemoryMarkView.swift */; };
+		AD66740CCFCC6579356699C3 /* Common.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC87DC0BFC4FF0BAD9E670AE /* Common.swift */; };
+		BF268D25B2C0DD7112DE6509 /* BenchmarkButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EB932BBDAF2190398FF1EE2 /* BenchmarkButton.swift */; };
+		BF426501336A423C8952C5F2 /* Formatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54BE433B6C64341E45B66DB1 /* Formatting.swift */; };
+		C98AD38D189317C559EB58C6 /* meminfo.h in CopyFiles */ = {isa = PBXBuildFile; fileRef = FFF3C45716638C06E6363D25 /* meminfo.h */; };
+		D1451ADC992EB2A16F9F1692 /* memmark_read_write.c in Sources */ = {isa = PBXBuildFile; fileRef = 0203DF4D82778D5E5973D510 /* memmark_read_write.c */; };
+		D2028F54E3F529F4EBC282B3 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 59D814B0FB65C3E62890D505 /* IOKit.framework */; };
+		D27B9647C8728D0BE6486367 /* SwiftMarkApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9589C06AB8DDF3552B2AE2BE /* SwiftMarkApp.swift */; };
+		E8CD2C09A2FF3F4D82F37271 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8AFE958F496437995B1E1A1 /* ContentView.swift */; };
+		F4CC33CB2E2E82BB10998D59 /* VolumeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCF062BA637A5252BBE407ED /* VolumeManager.swift */; };
+		F8A34C5895C00DEFB5D744D6 /* meminfo.c in Sources */ = {isa = PBXBuildFile; fileRef = 7216CB22F2CEAD9A6CED1CAB /* meminfo.c */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		94E5CD1CF994A479E7CE4669 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E3C3EEF77A9F9F489480E039 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 3CCEE78AD8C471F18031AC4B;
+			remoteInfo = CMemmark;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		26885DC30A6EB1CA18179702 /* CopyFiles */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "include/$(PRODUCT_NAME)";
+			dstSubfolderSpec = 16;
+			files = (
+				C98AD38D189317C559EB58C6 /* meminfo.h in CopyFiles */,
+				9B25EF78A2582C85B929BA4C /* memmark_core.h in CopyFiles */,
+				3E48708A5F1AEC84F6A18455 /* memmark_read_write.h in CopyFiles */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0203DF4D82778D5E5973D510 /* memmark_read_write.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = memmark_read_write.c; sourceTree = "<group>"; };
+		226D3FC3D7ECFF5A1A95B789 /* MemoryMarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryMarkView.swift; sourceTree = "<group>"; };
+		23F523800AAA20AFAF8E2A6D /* swift_atomic.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = swift_atomic.c; sourceTree = "<group>"; };
+		2FF25DFBAF1FCFD427B7203A /* libCMemmark.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libCMemmark.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		4EB932BBDAF2190398FF1EE2 /* BenchmarkButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkButton.swift; sourceTree = "<group>"; };
+		54BE433B6C64341E45B66DB1 /* Formatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatting.swift; sourceTree = "<group>"; };
+		59D814B0FB65C3E62890D505 /* IOKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = IOKit.framework; path = System/Library/Frameworks/IOKit.framework; sourceTree = SDKROOT; };
+		648B3366EC1D5F0A8C26F8C3 /* SystemInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemInfo.swift; sourceTree = "<group>"; };
+		7216CB22F2CEAD9A6CED1CAB /* meminfo.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = meminfo.c; sourceTree = "<group>"; };
+		7BF86167BF933E073A9D6543 /* DiskArbitration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = DiskArbitration.framework; path = System/Library/Frameworks/DiskArbitration.framework; sourceTree = SDKROOT; };
+		87701616AF316F8750DDA12E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		9589C06AB8DDF3552B2AE2BE /* SwiftMarkApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftMarkApp.swift; sourceTree = "<group>"; };
+		A5911ED4BAD756D5F3391EBC /* MemoryBenchmarkEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryBenchmarkEngine.swift; sourceTree = "<group>"; };
+		B0F96F629E90908965E244B4 /* SwiftMark.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftMark.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B5F82F6B5CDE12A869A36A8B /* memmark_core.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = memmark_core.c; sourceTree = "<group>"; };
+		BCF062BA637A5252BBE407ED /* VolumeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VolumeManager.swift; sourceTree = "<group>"; };
+		C8AFE958F496437995B1E1A1 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		DB99698CE10B4895AA2EF3A4 /* ResultCellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultCellView.swift; sourceTree = "<group>"; };
+		EBDD8823C23EC28300C0868F /* DiskMarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskMarkView.swift; sourceTree = "<group>"; };
+		EF2B3CDAB783A072CEC4AC4D /* CMemmarkBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CMemmarkBridge.swift; sourceTree = "<group>"; };
+		F0778D874A31F9EECCA036DA /* memmark_read_write.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = memmark_read_write.h; sourceTree = "<group>"; };
+		F146430BA9D638879D6464F2 /* DiskBenchmarkEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskBenchmarkEngine.swift; sourceTree = "<group>"; };
+		F65BB9D4F0F651474B66C04E /* memmark_core.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = memmark_core.h; sourceTree = "<group>"; };
+		FC87DC0BFC4FF0BAD9E670AE /* Common.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Common.swift; sourceTree = "<group>"; };
+		FFF3C45716638C06E6363D25 /* meminfo.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = meminfo.h; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		126B99CE74C443D0811BFFD0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				28C2CE271562A8977E6B72E4 /* libCMemmark.a in Frameworks */,
+				2DA5158900F6E82FBEA8AEA2 /* DiskArbitration.framework in Frameworks */,
+				D2028F54E3F529F4EBC282B3 /* IOKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		05F34EEA5667107A7DF2B841 /* Helpers */ = {
+			isa = PBXGroup;
+			children = (
+				FC87DC0BFC4FF0BAD9E670AE /* Common.swift */,
+				54BE433B6C64341E45B66DB1 /* Formatting.swift */,
+				648B3366EC1D5F0A8C26F8C3 /* SystemInfo.swift */,
+				BCF062BA637A5252BBE407ED /* VolumeManager.swift */,
+			);
+			path = Helpers;
+			sourceTree = "<group>";
+		};
+		347490541EEA7B07F031C957 /* Engines */ = {
+			isa = PBXGroup;
+			children = (
+				EF2B3CDAB783A072CEC4AC4D /* CMemmarkBridge.swift */,
+				F146430BA9D638879D6464F2 /* DiskBenchmarkEngine.swift */,
+				A5911ED4BAD756D5F3391EBC /* MemoryBenchmarkEngine.swift */,
+			);
+			path = Engines;
+			sourceTree = "<group>";
+		};
+		3E663EAFC592D753FEEBC596 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				2FF25DFBAF1FCFD427B7203A /* libCMemmark.a */,
+				B0F96F629E90908965E244B4 /* SwiftMark.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		436F0915D5369A8FBEEA0A52 = {
+			isa = PBXGroup;
+			children = (
+				7F6224934252EFACE5A57CC1 /* CMemmark */,
+				E6710C4FEAA6142D2458DCF9 /* SwiftMark */,
+				EFA3CCE8991B8285E23031AA /* Frameworks */,
+				3E663EAFC592D753FEEBC596 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		6FD2FE60BF3E7E200DED4328 /* include */ = {
+			isa = PBXGroup;
+			children = (
+				FFF3C45716638C06E6363D25 /* meminfo.h */,
+				F65BB9D4F0F651474B66C04E /* memmark_core.h */,
+				F0778D874A31F9EECCA036DA /* memmark_read_write.h */,
+			);
+			path = include;
+			sourceTree = "<group>";
+		};
+		7F6224934252EFACE5A57CC1 /* CMemmark */ = {
+			isa = PBXGroup;
+			children = (
+				7216CB22F2CEAD9A6CED1CAB /* meminfo.c */,
+				B5F82F6B5CDE12A869A36A8B /* memmark_core.c */,
+				0203DF4D82778D5E5973D510 /* memmark_read_write.c */,
+				23F523800AAA20AFAF8E2A6D /* swift_atomic.c */,
+				6FD2FE60BF3E7E200DED4328 /* include */,
+			);
+			path = CMemmark;
+			sourceTree = "<group>";
+		};
+		B71DDD30CF8A0D04A0F880DD /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				4EB932BBDAF2190398FF1EE2 /* BenchmarkButton.swift */,
+				DB99698CE10B4895AA2EF3A4 /* ResultCellView.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		C7262A1D7C961F07C843C454 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				EBDD8823C23EC28300C0868F /* DiskMarkView.swift */,
+				226D3FC3D7ECFF5A1A95B789 /* MemoryMarkView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		E6710C4FEAA6142D2458DCF9 /* SwiftMark */ = {
+			isa = PBXGroup;
+			children = (
+				C8AFE958F496437995B1E1A1 /* ContentView.swift */,
+				87701616AF316F8750DDA12E /* Info.plist */,
+				9589C06AB8DDF3552B2AE2BE /* SwiftMarkApp.swift */,
+				B71DDD30CF8A0D04A0F880DD /* Components */,
+				347490541EEA7B07F031C957 /* Engines */,
+				05F34EEA5667107A7DF2B841 /* Helpers */,
+				C7262A1D7C961F07C843C454 /* Views */,
+			);
+			path = SwiftMark;
+			sourceTree = "<group>";
+		};
+		EFA3CCE8991B8285E23031AA /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				7BF86167BF933E073A9D6543 /* DiskArbitration.framework */,
+				59D814B0FB65C3E62890D505 /* IOKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		3CCEE78AD8C471F18031AC4B /* CMemmark */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 615CB32BD6EA7F726C64EB16 /* Build configuration list for PBXNativeTarget "CMemmark" */;
+			buildPhases = (
+				26885DC30A6EB1CA18179702 /* CopyFiles */,
+				8CC8C8CB67013D02C4AA7452 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CMemmark;
+			packageProductDependencies = (
+			);
+			productName = CMemmark;
+			productReference = 2FF25DFBAF1FCFD427B7203A /* libCMemmark.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		F4B691BA36DCBA857D28D790 /* SwiftMark */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 38533CBA4CCFB4E273BB3FA5 /* Build configuration list for PBXNativeTarget "SwiftMark" */;
+			buildPhases = (
+				66A89D16DC895A57E11ED33C /* Sources */,
+				126B99CE74C443D0811BFFD0 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				C81FC37710CB78D6E776C4F1 /* PBXTargetDependency */,
+			);
+			name = SwiftMark;
+			packageProductDependencies = (
+			);
+			productName = SwiftMark;
+			productReference = B0F96F629E90908965E244B4 /* SwiftMark.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E3C3EEF77A9F9F489480E039 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 9090C6AC76B88DE8D764F78E /* Build configuration list for PBXProject "SwiftMark" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 436F0915D5369A8FBEEA0A52;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 3E663EAFC592D753FEEBC596 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				F4B691BA36DCBA857D28D790 /* SwiftMark */,
+				3CCEE78AD8C471F18031AC4B /* CMemmark */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		66A89D16DC895A57E11ED33C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BF268D25B2C0DD7112DE6509 /* BenchmarkButton.swift in Sources */,
+				6FAD3D9CAA95C417878724C7 /* CMemmarkBridge.swift in Sources */,
+				AD66740CCFCC6579356699C3 /* Common.swift in Sources */,
+				E8CD2C09A2FF3F4D82F37271 /* ContentView.swift in Sources */,
+				7889469E9B444E21572235F8 /* DiskBenchmarkEngine.swift in Sources */,
+				02A7488143D4E6F86890E12A /* DiskMarkView.swift in Sources */,
+				BF426501336A423C8952C5F2 /* Formatting.swift in Sources */,
+				299C2F25F3F7D97D91484322 /* MemoryBenchmarkEngine.swift in Sources */,
+				A5B8AD201CAFEE00F4E1E61E /* MemoryMarkView.swift in Sources */,
+				936C609DDBD3D8FD8002F599 /* ResultCellView.swift in Sources */,
+				D27B9647C8728D0BE6486367 /* SwiftMarkApp.swift in Sources */,
+				509FE49C6469F8964D4337C3 /* SystemInfo.swift in Sources */,
+				F4CC33CB2E2E82BB10998D59 /* VolumeManager.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8CC8C8CB67013D02C4AA7452 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F8A34C5895C00DEFB5D744D6 /* meminfo.c in Sources */,
+				9324299072DD638353B7C9FC /* memmark_core.c in Sources */,
+				D1451ADC992EB2A16F9F1692 /* memmark_read_write.c in Sources */,
+				80DF6EEF6F699FD47ECCC301 /* swift_atomic.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		C81FC37710CB78D6E776C4F1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 3CCEE78AD8C471F18031AC4B /* CMemmark */;
+			targetProxy = 94E5CD1CF994A479E7CE4669 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		35364201BA84F7815C94D8D4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_C_LANGUAGE_STANDARD = c11;
+				COMBINE_HIDPI_IMAGES = YES;
+				GCC_C_LANGUAGE_STANDARD = c11;
+				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/CMemmark/include",
+				);
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.swiftmark.CMemmark;
+				PRODUCT_NAME = CMemmark;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		3F82BB5526F490BE0143B7BB /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = SwiftMark/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.swiftmark.SwiftMark;
+				PRODUCT_NAME = SwiftMark;
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+			};
+			name = Release;
+		};
+		BB68EBC5F05B18416E487F3F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_C_LANGUAGE_STANDARD = c11;
+				COMBINE_HIDPI_IMAGES = YES;
+				GCC_C_LANGUAGE_STANDARD = c11;
+				HEADER_SEARCH_PATHS = (
+					"$(SRCROOT)/CMemmark/include",
+				);
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.swiftmark.CMemmark;
+				PRODUCT_NAME = CMemmark;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		DBE20336D07836473B1480CC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				INFOPLIST_FILE = SwiftMark/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.swiftmark.SwiftMark;
+				PRODUCT_NAME = SwiftMark;
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		EE4A09DE01BE9EA35A882D09 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Release;
+		};
+		FF5A1E7D4D0F387F9AA6EA21 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "-";
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		38533CBA4CCFB4E273BB3FA5 /* Build configuration list for PBXNativeTarget "SwiftMark" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DBE20336D07836473B1480CC /* Debug */,
+				3F82BB5526F490BE0143B7BB /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		615CB32BD6EA7F726C64EB16 /* Build configuration list for PBXNativeTarget "CMemmark" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				35364201BA84F7815C94D8D4 /* Debug */,
+				BB68EBC5F05B18416E487F3F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9090C6AC76B88DE8D764F78E /* Build configuration list for PBXProject "SwiftMark" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF5A1E7D4D0F387F9AA6EA21 /* Debug */,
+				EE4A09DE01BE9EA35A882D09 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = E3C3EEF77A9F9F489480E039 /* Project object */;
+}
