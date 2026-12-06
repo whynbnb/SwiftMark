@@ -139,6 +139,8 @@ final class MemoryBenchCore: @unchecked Sendable {
     private var randomBytes: UnsafeMutableRawPointer?
     private var testSize = 0
 
+    private static let targetSampleBytes = 4 * 1024 * 1024 * 1024
+
     private let kernels: Kernels
     private let timebase: Double
     private let euid: uid_t
@@ -284,6 +286,13 @@ final class MemoryBenchCore: @unchecked Sendable {
         }
 
         let limit = size / blockSize
+        // One 512 MiB pass at ~60 GB/s is only ~8 ms, which is too short to
+        // average out scheduler and frequency noise. Repeat the scan until the
+        // sample covers roughly 4 GiB of traffic. The block index wraps with a
+        // mask (or a modulo for non-power-of-two sizes), so no pass barrier is
+        // needed and the access order is the single-pass order repeated.
+        let passes = max(1, Self.targetSampleBytes / size)
+        let wrapMask = (limit & (limit - 1)) == 0 ? limit - 1 : 0
         let gate = UnsafeMutablePointer<Atomic<Bool>>.allocate(capacity: 1)
         gate.initialize(to: Atomic(false))
         let index = UnsafeMutablePointer<Atomic<Int>>.allocate(capacity: 1)
@@ -330,6 +339,8 @@ final class MemoryBenchCore: @unchecked Sendable {
                 threadCount: threadCount,
                 blockSize: blockSize,
                 limit: limit,
+                passes: passes,
+                wrapMask: wrapMask,
                 op: op,
                 gate: gate,
                 index: index,
@@ -381,7 +392,7 @@ final class MemoryBenchCore: @unchecked Sendable {
 
         let seconds = Double(end - start) * timebase / 1_000_000_000.0
         guard seconds > 0 else { return 0 }
-        return Float(Double(size) / seconds / 1_000_000_000.0)
+        return Float(Double(size * passes) / seconds / 1_000_000_000.0)
     }
 
     // MARK: Kernels
@@ -451,6 +462,8 @@ private struct WorkerContext {
     var threadCount: Int
     var blockSize: Int
     var limit: Int
+    var passes: Int
+    var wrapMask: Int
     var op: MemoryKernel
     var gate: UnsafeMutablePointer<Atomic<Bool>>
     var index: UnsafeMutablePointer<Atomic<Int>>
@@ -505,9 +518,11 @@ private func sequentialReadWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutab
     waitForStart(context)
 
     let perThread = context.limit / context.threadCount
+    let total = perThread * context.passes
     let dst = context.buf.advanced(by: context.blockSize * context.threadIndex)
-    for _ in 0..<perThread {
-        let bi = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+    for _ in 0..<total {
+        let raw = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+        let bi = context.wrapMask != 0 ? (raw & context.wrapMask) : (raw % context.limit)
         _ = context.op(dst, context.wired.advanced(by: context.blockSize * bi), context.blockSize)
     }
     memoryTimingFence()
@@ -521,9 +536,11 @@ private func sequentialWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMuta
     waitForStart(context)
 
     let perThread = context.limit / context.threadCount
+    let total = perThread * context.passes
     let src = context.buf.advanced(by: context.blockSize * context.threadIndex)
-    for _ in 0..<perThread {
-        let bi = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+    for _ in 0..<total {
+        let raw = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+        let bi = context.wrapMask != 0 ? (raw & context.wrapMask) : (raw % context.limit)
         _ = context.op(context.wired.advanced(by: context.blockSize * bi), src, context.blockSize)
     }
     memoryTimingFence()
@@ -537,10 +554,12 @@ private func randomReadWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRa
     waitForStart(context)
 
     let perThread = context.limit / context.threadCount
+    let total = perThread * context.passes
     let dst = context.buf.advanced(by: context.blockSize * context.threadIndex)
     if let offsets = context.offsets {
-        for _ in 0..<perThread {
-            let bi = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+        for _ in 0..<total {
+            let raw = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+            let bi = context.wrapMask != 0 ? (raw & context.wrapMask) : (raw % context.limit)
             _ = context.op(dst, context.wired.advanced(by: Int(offsets[bi])), context.blockSize)
         }
     }
@@ -555,10 +574,12 @@ private func randomWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableR
     waitForStart(context)
 
     let perThread = context.limit / context.threadCount
+    let total = perThread * context.passes
     let src = context.buf.advanced(by: context.blockSize * context.threadIndex)
     if let offsets = context.offsets {
-        for _ in 0..<perThread {
-            let bi = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+        for _ in 0..<total {
+            let raw = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+            let bi = context.wrapMask != 0 ? (raw & context.wrapMask) : (raw % context.limit)
             _ = context.op(context.wired.advanced(by: Int(offsets[bi])), src, context.blockSize)
         }
     }
