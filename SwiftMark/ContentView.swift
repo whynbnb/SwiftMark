@@ -46,7 +46,7 @@ struct ContentView: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .frame(width: 200)
+        .fixedSize()
         .disabled(isAnyRunning)
         .opacity(isAnyRunning ? 0.5 : 1)
     }
