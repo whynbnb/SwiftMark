@@ -46,6 +46,23 @@ struct SystemInfo {
         return value
     }
 
+    static var l1DataCacheSize: Int {
+        let perLevel = sysctlInt64("hw.perflevel0.l1dcachesize")
+        return Int(perLevel > 0 ? perLevel : sysctlInt64("hw.l1dcachesize"))
+    }
+
+    static var l2CacheSize: Int {
+        let perLevel = sysctlInt64("hw.perflevel0.l2cachesize")
+        return Int(perLevel > 0 ? perLevel : sysctlInt64("hw.l2cachesize"))
+    }
+
+    private static func sysctlInt64(_ name: String) -> Int64 {
+        var value: Int64 = 0
+        var size = MemoryLayout<Int64>.size
+        sysctlbyname(name, &value, &size, nil, 0)
+        return value
+    }
+
     private static let cachedMemoryType: String = loadMemoryType()
 
     static var memoryInfoString: String {

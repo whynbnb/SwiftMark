@@ -160,7 +160,7 @@ final class MemoryBenchCore: @unchecked Sendable {
 
     private static let targetSampleSeconds = 0.12
     private static let minCalibrationBytes = 1024 * 1024 * 1024
-    private static let maxPasses = 512
+    private static let maxPasses = 1_000_000
 
     private var calibratedPasses: [SampleKey: Int] = [:]
 

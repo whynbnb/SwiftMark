@@ -19,7 +19,7 @@
 ## 功能
 
 - **磁盘测试** — 顺序 / 随机、QD1 / QDn、读 / 写、MB/s 或 IOPS
-- **内存测试** — 顺序 / 随机、多线程、memmove / temporal / non-temporal
+- **内存测试** — 顺序 / 随机、多线程、memmove / temporal / non-temporal，可选择主内存或 L1/L2 缓存
 - 可选择目标磁盘与测试大小
 - 原生 macOS 界面，macOS 26+ 使用液态玻璃工具栏
 - 系统 / 浅色 / 深色外观

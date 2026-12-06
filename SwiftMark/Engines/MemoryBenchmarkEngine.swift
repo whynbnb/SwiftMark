@@ -27,6 +27,8 @@ class MemoryBenchmarkEngine: ObservableObject {
         var kind: TestKind = .all
         var iteration: Int = 5
         var testSizeMiB: UInt64 = 512
+        var testSizeBytes: Int? = nil
+        var sequentialBlockSizeBytes: Int? = nil
         var seqThread: Int = 8
         var randomThread: Int = 8
         var isRandom: Bool = true
@@ -69,6 +71,12 @@ class MemoryBenchmarkEngine: ObservableObject {
         task?.cancel()
     }
 
+    /// Clears results whose labels depend on the selected memory target.
+    func resetResults() {
+        guard !isRunning else { return }
+        results.removeAll()
+    }
+
     private func runBenchmark(cfg: Config) async {
         let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "measuring memory performance")
         defer { ProcessInfo.processInfo.endActivity(activity) }
@@ -78,12 +86,14 @@ class MemoryBenchmarkEngine: ObservableObject {
             ? [.seqQT, .seq, .rnd4kQT, .rnd4k]
             : [cfg.kind]
 
-        let testSize = Int(cfg.testSizeMiB * miB)
+        let testSize = cfg.testSizeBytes ?? Int(cfg.testSizeMiB * miB)
 
         for kind in allTests {
             guard !stopped, errorMessage == nil else { break }
 
-            let blockSize: Int = Int((kind == .seqQT || kind == .seq) ? miB : 4 * kiB)
+            let blockSize: Int = (kind == .seqQT || kind == .seq)
+                ? (cfg.sequentialBlockSizeBytes ?? Int(miB))
+                : Int(4 * kiB)
             let isRandom = (kind == .rnd4kQT || kind == .rnd4k)
             let nt: Int = (kind == .seqQT) ? cfg.seqThread : (kind == .rnd4kQT) ? cfg.randomThread : 1
 

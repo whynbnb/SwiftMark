@@ -12,17 +12,33 @@ struct MemoryMarkView: View {
     @AppStorage("MMIsRandom") private var isRandom = true
     @AppStorage("MMInterval") private var interval = 0
     @AppStorage("MMOperationType") private var operationTypeRaw = "temporal"
+    @AppStorage("MMTarget") private var targetRaw = MemoryTarget.main.rawValue
 
     private var operationType: MemOperationType {
         MemOperationType(rawValue: operationTypeRaw) ?? .temporal
     }
 
-    private let testLabels = [
-        "SEQ1M T8",
-        "SEQ1M T1",
-        "RND4K T8",
-        "RND4K T1"
-    ]
+    private var target: MemoryTarget {
+        MemoryTarget(rawValue: targetRaw) ?? .main
+    }
+
+    private var targetSizeBytes: Int? {
+        target.bytes
+    }
+
+    private var testLabels: [String] {
+        let seq = target.shortBlockLabel
+        return [
+            "SEQ\(seq) T8",
+            "SEQ\(seq) T1",
+            "RND4K T8",
+            "RND4K T1"
+        ]
+    }
+
+    private var maxThreads: Int {
+        target == .main ? 64 : 8
+    }
 
     private let testKinds: [TestKind] = [.seqQT, .seq, .rnd4kQT, .rnd4k]
 
@@ -38,6 +54,11 @@ struct MemoryMarkView: View {
 
     private func sizeLabel(_ mib: Int) -> String {
         mib >= 1024 ? "\(mib / 1024) GiB" : "\(mib) MiB"
+    }
+
+    private func cacheSizeLabel(_ bytes: Int) -> String {
+        let kib = max(bytes, 0) / 1024
+        return kib >= 1024 ? "\(kib / 1024) MiB" : "\(kib) KiB"
     }
 
     var body: some View {
@@ -59,6 +80,13 @@ struct MemoryMarkView: View {
             progressSection
         }
         .onAppear { clampTestSize() }
+        .onChange(of: targetRaw) { _, _ in
+            if target != .main {
+                seqThread = min(seqThread, maxThreads)
+                randomThread = min(randomThread, maxThreads)
+            }
+            engine.resetResults()
+        }
     }
 
     private func clampTestSize() {
@@ -95,14 +123,21 @@ struct MemoryMarkView: View {
                 .disabled(engine.isRunning)
 
                 configLabel(loc("Test Size"))
-                Picker("", selection: $testSizeMiB) {
-                    ForEach(sizeOptions, id: \.self) { size in
-                        Text(sizeLabel(size)).tag(size)
+                if let targetSize = targetSizeBytes {
+                    Text(cacheSizeLabel(targetSize))
+                        .font(.system(size: 11, weight: .regular, design: .monospaced))
+                        .frame(width: 96, alignment: .leading)
+                        .foregroundColor(.secondary)
+                } else {
+                    Picker("", selection: $testSizeMiB) {
+                        ForEach(sizeOptions, id: \.self) { size in
+                            Text(sizeLabel(size)).tag(size)
+                        }
                     }
+                    .labelsHidden()
+                    .frame(width: 96)
+                    .disabled(engine.isRunning)
                 }
-                .labelsHidden()
-                .frame(width: 96)
-                .disabled(engine.isRunning)
 
                 configLabel(loc("Operation"))
                 Picker("", selection: $operationTypeRaw) {
@@ -127,7 +162,7 @@ struct MemoryMarkView: View {
 
                 configLabel(loc("Seq T"))
                 Picker("", selection: $seqThread) {
-                    ForEach(1...64, id: \.self) { Text("\($0)").tag($0) }
+                    ForEach(1...maxThreads, id: \.self) { Text("\($0)").tag($0) }
                 }
                 .labelsHidden()
                 .frame(width: 72)
@@ -135,7 +170,7 @@ struct MemoryMarkView: View {
 
                 configLabel(loc("Rnd T"))
                 Picker("", selection: $randomThread) {
-                    ForEach(1...64, id: \.self) { Text("\($0)").tag($0) }
+                    ForEach(1...maxThreads, id: \.self) { Text("\($0)").tag($0) }
                 }
                 .labelsHidden()
                 .frame(width: 72)
@@ -153,6 +188,16 @@ struct MemoryMarkView: View {
                 }
                 .labelsHidden()
                 .frame(width: 72)
+                .disabled(engine.isRunning)
+
+                configLabel(loc("Target"))
+                Picker("", selection: $targetRaw) {
+                    ForEach(MemoryTarget.allCases) { target in
+                        Text(target.title(loc)).tag(target.rawValue)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 140)
                 .disabled(engine.isRunning)
             }
         }
@@ -272,6 +317,8 @@ struct MemoryMarkView: View {
             kind: kind,
             iteration: iteration,
             testSizeMiB: safeSize,
+            testSizeBytes: targetSizeBytes,
+            sequentialBlockSizeBytes: target.sequentialBlockSize,
             seqThread: seqThread,
             randomThread: randomThread,
             isRandom: isRandom,

@@ -125,6 +125,8 @@ enum L10n {
         "Operation": "操作",
         "Seq T": "顺序线程",
         "Rnd T": "随机线程",
+        "Target": "目标",
+        "Main Memory": "主内存",
 
         // Settings
         "Settings": "设置",

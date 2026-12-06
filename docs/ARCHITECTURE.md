@@ -71,6 +71,11 @@ the measurement:
   buffers, `cleanup` releases them.
 - Each operation (`memmove`, `temporal`, `non-temporal`, and `rep` on x86_64) is
   measured for every iteration; the median is kept.
+- The target picker selects main memory or the performance-core L1/L2 cache
+  (detected through `hw.perflevel0.*`). Cache targets use a sequential block
+  size of target/8 — 16 KiB for the 128 KiB L1 and 2 MiB for the 16 MiB L2 —
+  and cap the worker count at 8 so every thread still owns a block; random
+  tests stay at 4 KiB.
 - Worker threads are created before timing starts and wait on an atomic gate.
   The clock runs from gate release until the last worker signals completion via
   a condition variable, so thread creation and `pthread_join` are excluded.
