@@ -2,15 +2,19 @@
   <img src="SwiftMark/Resources/Assets.xcassets/AppIcon.appiconset/icon_512.png" width="128" height="128" alt="SwiftMark icon">
 </div>
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://www.swift.org"><img src="https://img.shields.io/badge/Swift-6-F05138.svg?logo=swift&logoColor=white" alt="Swift 6"></a>
+  <a href="https://www.apple.com/macos/"><img src="https://img.shields.io/badge/macOS-15%2B-000000.svg?logo=apple&logoColor=white" alt="macOS 15+"></a>
+</p>
+
 # SwiftMark
 
 **English** | [中文](README.zh-CN.md)
 
 > Vibe-coded with DeepSeek V4.1 Flash 1017 / OpenCode.
 
-A native macOS disk & memory benchmark built with SwiftUI. SwiftMark ports the measurement logic of AmorphousDiskMark and AmorphousMemoryMark by [Katsura Shareware](https://katsurashareware.com/) to Swift, and reuses the original C memory benchmark core.
-
-**Version 1.0**
+A native macOS disk & memory benchmark built with SwiftUI, powered by a C memory benchmark core.
 
 ## Features
 
@@ -46,11 +50,19 @@ See [docs/BUILD.md](docs/BUILD.md) for details.
 - [Build & Run](docs/BUILD.md)
 - [Architecture](docs/ARCHITECTURE.md)
 
+## Acknowledgements
+
+SwiftMark is an independent Swift implementation whose functionality is similar to two MIT-licensed macOS tools by [Katsura Shareware](https://katsurashareware.com/):
+
+- **AmorphousDiskMark** — © hkatsura, MIT
+- **AmorphousMemoryMark** — © hkatsura, MIT
+
+SwiftMark is not an official port or a verbatim copy of these applications; it is a separate implementation with comparable features.
+
 ## License
 
 [MIT](LICENSE) © 2026 whynbnb
 
-Third-party notices: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ## Link
 

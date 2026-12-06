@@ -33,12 +33,12 @@ Helpers/
 
 ### CMemmark
 
-The original C memory benchmark core (`mm_init` / `mm_prep` / `mm_memmark` /
+The C memory benchmark core (`mm_init` / `mm_prep` / `mm_memmark` /
 `mm_cleanup`), plus a small `swift_atomic.c` used by the disk engine.
 
 ## Disk engine
 
-`DiskBenchmarkEngine` reproduces the original AmorphousDiskMark measurement:
+`DiskBenchmarkEngine` implements a similar disk measurement approach:
 
 - Test file created on the selected volume with `F_PREALLOCATE` and opened with
   `F_NOCACHE` so the page cache does not distort results.
@@ -49,7 +49,7 @@ The original C memory benchmark core (`mm_init` / `mm_prep` / `mm_memmark` /
   `mach_absolute_time`.
 - Median of all iterations is reported in MB/s and IOPS.
 
-The boot volume is written to `/tmp` (matching the original app), because the
+The boot volume is written to `/tmp` (matching the reference behavior), because the
 root mount itself is not writable.
 
 ## Memory engine

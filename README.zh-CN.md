@@ -2,15 +2,19 @@
   <img src="SwiftMark/Resources/Assets.xcassets/AppIcon.appiconset/icon_512.png" width="128" height="128" alt="SwiftMark 图标">
 </div>
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <a href="https://www.swift.org"><img src="https://img.shields.io/badge/Swift-6-F05138.svg?logo=swift&logoColor=white" alt="Swift 6"></a>
+  <a href="https://www.apple.com/macos/"><img src="https://img.shields.io/badge/macOS-15%2B-000000.svg?logo=apple&logoColor=white" alt="macOS 15+"></a>
+</p>
+
 # SwiftMark
 
 [English](README.md) | **中文**
 
 > Vibe Coding 而成（DeepSeek V4.1 Flash 1017 / OpenCode）
 
-原生 macOS 磁盘与内存性能测试工具，使用 SwiftUI 构建。SwiftMark 将 [Katsura Shareware](https://katsurashareware.com/) 出品的 AmorphousDiskMark 与 AmorphousMemoryMark 的测试逻辑移植到 Swift，并复用原版 C 内存测试核心。
-
-**版本 1.0**
+原生 macOS 磁盘与内存性能测试工具，使用 SwiftUI 构建，并内置 C 内存测试核心。
 
 ## 功能
 
@@ -46,11 +50,19 @@ xcodebuild -project SwiftMark.xcodeproj -scheme SwiftMark build
 - [构建与运行](docs/BUILD.md)
 - [架构说明](docs/ARCHITECTURE.md)
 
+## 鸣谢
+
+SwiftMark 是一个独立的 Swift 实现，功能上与 [Katsura Shareware](https://katsurashareware.com/) 出品的两个 MIT 开源 macOS 工具类似：
+
+- **AmorphousDiskMark** — © hkatsura，MIT
+- **AmorphousMemoryMark** — © hkatsura，MIT
+
+SwiftMark 并非这两个应用的官方移植版，也非原样照搬，而是功能相近的独立实现。
+
 ## 许可证
 
 [MIT](LICENSE) © 2026 whynbnb
 
-第三方声明：[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ## 链接
 
