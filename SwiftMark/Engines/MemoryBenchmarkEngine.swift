@@ -16,6 +16,7 @@ class MemoryBenchmarkEngine: ObservableObject {
 
     private var stopped = false
     private var task: Task<Void, Never>?
+    private let core = MemoryBenchCore()
 
     private let kiB: UInt64 = 1024
     private let miB: UInt64 = 1024 * 1024
@@ -31,10 +32,6 @@ class MemoryBenchmarkEngine: ObservableObject {
     }
 
     var config = Config()
-
-    init() {
-        _ = cm_init()
-    }
 
     func start(kind: TestKind) {
         guard !isRunning else { return }
@@ -74,6 +71,7 @@ class MemoryBenchmarkEngine: ObservableObject {
         let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "measuring memory performance")
         defer { ProcessInfo.processInfo.endActivity(activity) }
 
+        let core = self.core
         let allTests: [TestKind] = cfg.kind == .all
             ? [.seqQT, .seq, .rnd4kQT, .rnd4k]
             : [cfg.kind]
@@ -93,7 +91,7 @@ class MemoryBenchmarkEngine: ObservableObject {
 
                 let prepResult = await withCheckedContinuation { (continuation: CheckedContinuation<Int32, Never>) in
                     DispatchQueue.global(qos: .userInitiated).async {
-                        let r = cm_prep(testSize)
+                        let r = core.prepare(testSize)
                         continuation.resume(returning: r)
                     }
                 }
@@ -101,7 +99,7 @@ class MemoryBenchmarkEngine: ObservableObject {
                     errorMessage = String(format: L10n.t("Memory prepare failed (error %d)."), prepResult)
                     _ = await withCheckedContinuation { (continuation: CheckedContinuation<Int32, Never>) in
                         DispatchQueue.global(qos: .userInitiated).async {
-                            let r = cm_cleanup()
+                            let r = core.cleanup()
                             continuation.resume(returning: r)
                         }
                     }
@@ -113,9 +111,9 @@ class MemoryBenchmarkEngine: ObservableObject {
                     scoreArrays[op.rawValue] = []
                 }
 
-                let rw: CMReadWrite = isRead ? CM_READ : CM_WRITE
-                let sr: CMSeqRandom = isRandom ? CM_RANDOM : CM_SEQ
-                let value: CMValue = cfg.isRandom ? CM_VALUE_RANDOM : CM_VALUE_ZERO
+                let rw: MemoryAccess = isRead ? .read : .write
+                let sr: MemorySequential = isRandom ? .random : .sequential
+                let value: MemoryValuePattern = cfg.isRandom ? .random : .zero
 
                 for run in 1...cfg.iteration {
                     guard !stopped, errorMessage == nil else { break }
@@ -123,10 +121,18 @@ class MemoryBenchmarkEngine: ObservableObject {
 
                     for op in MemOperationType.allCases {
                         guard !stopped else { break }
-                        let kindEnum = cmKindFrom(op)
+                        let kindEnum = memoryKind(from: op)
                         let gbps = await withCheckedContinuation { (continuation: CheckedContinuation<Float, Never>) in
                             DispatchQueue.global(qos: .userInitiated).async {
-                                let r = cm_memmark(sr, rw, testSize, nt, blockSize, kindEnum, value)
+                                let r = core.measure(
+                                    sequential: sr,
+                                    access: rw,
+                                    size: testSize,
+                                    threadCount: nt,
+                                    blockSize: blockSize,
+                                    kind: kindEnum,
+                                    pattern: value
+                                )
                                 continuation.resume(returning: r)
                             }
                         }
@@ -136,7 +142,7 @@ class MemoryBenchmarkEngine: ObservableObject {
 
                 _ = await withCheckedContinuation { (continuation: CheckedContinuation<Int32, Never>) in
                     DispatchQueue.global(qos: .userInitiated).async {
-                        let r = cm_cleanup()
+                        let r = core.cleanup()
                         continuation.resume(returning: r)
                     }
                 }
@@ -158,13 +164,13 @@ class MemoryBenchmarkEngine: ObservableObject {
         }
     }
 
-    private func cmKindFrom(_ op: MemOperationType) -> CMKind {
+    private func memoryKind(from op: MemOperationType) -> MemoryKind {
         switch op {
-        case .memmove: return CM_MEMMOVE
-        case .temporal: return CM_TEMPORAL
-        case .nonTemporal: return CM_NON_TEMPORAL
+        case .memmove: return .memmove
+        case .temporal: return .temporal
+        case .nonTemporal: return .nonTemporal
         #if arch(x86_64)
-        case .rep: return CM_REP
+        case .rep: return .rep
         #endif
         }
     }

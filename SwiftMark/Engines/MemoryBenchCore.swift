@@ -1,0 +1,554 @@
+import Darwin
+import Foundation
+import Synchronization
+
+// Swift port of CMemmark/memmark_core.c.
+//
+// The memory-touching kernels (tbread/ntbread/tbzero/ntbzero and the x86
+// variants) still live in CMemmark/memmark_read_write.c because they need
+// inline assembly for the non-temporal hints. Everything else -- allocation,
+// wiring, thread orchestration, timing, random offset table -- is Swift.
+
+enum MemoryAccess {
+    case read
+    case write
+}
+
+enum MemorySequential {
+    case sequential
+    case random
+}
+
+enum MemoryValuePattern {
+    case random
+    case zero
+}
+
+enum MemoryKind: UInt32 {
+    case memmove = 0
+    case nonTemporal = 1
+    case temporal = 2
+#if arch(x86_64)
+    case rep = 3
+#endif
+}
+
+private typealias MemoryKernel = @convention(c) (
+    UnsafeMutableRawPointer?, UnsafeRawPointer?, Int
+) -> UnsafeMutableRawPointer?
+
+// MM_MAX_THREADS * MM_MAX_BLOCK_SIZE from memmark_core.h
+private let maxThreadCount = 64
+private let maxBufferSize = maxThreadCount * 1024 * 1024
+
+// MARK: - C kernels
+
+@_silgen_name("memmove")
+func kernelMemmove(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("memzero")
+func kernelMemzero(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("tbread")
+func kernelTbread(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("ntbread")
+func kernelNtbread(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("tbzero")
+func kernelTbzero(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("ntbzero")
+func kernelNtbzero(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+#if arch(x86_64)
+@_silgen_name("tbread_avx2")
+func kernelTbreadAvx2(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("ntbread_avx2")
+func kernelNtbreadAvx2(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("tbzero_avx2")
+func kernelTbzeroAvx2(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("ntbzero_avx2")
+func kernelNtbzeroAvx2(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("ntbread_sse41")
+func kernelNtbreadSse41(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("ntbzero_sse41")
+func kernelNtbzeroSse41(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("rbread")
+func kernelRbread(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+
+@_silgen_name("rbzero")
+func kernelRbzero(
+    _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
+) -> UnsafeMutableRawPointer?
+#endif
+
+// MARK: - Core
+
+/// Owns the wired buffers and runs the memory benchmarks.
+///
+/// The benchmark engine calls these methods serially from one background
+/// queue at a time, so the mutable state is not internally synchronized.
+final class MemoryBenchCore: @unchecked Sendable {
+    private struct Kernels {
+        var temporalRead: MemoryKernel
+        var temporalWrite: MemoryKernel
+        var nonTemporalRead: MemoryKernel
+        var nonTemporalWrite: MemoryKernel
+    }
+
+    private var wired: UnsafeMutableRawPointer?
+    private var buf: UnsafeMutableRawPointer?
+    private var randomOffsets: UnsafeMutablePointer<off_t>?
+    private var randomOffsetSize = 0
+    private var randomBytes: UnsafeMutableRawPointer?
+    private var testSize = 0
+
+    private let kernels: Kernels
+    private let timebase: Double
+    private let euid: uid_t
+
+    init() {
+        euid = geteuid()
+
+        var info = mach_timebase_info_data_t()
+        if mach_timebase_info(&info) == KERN_SUCCESS {
+            timebase = Double(info.numer) / Double(info.denom)
+        } else {
+            timebase = 1
+        }
+
+        kernels = Self.resolveKernels()
+    }
+
+    // MARK: Prepare / cleanup
+
+    func prepare(_ size: Int) -> Int32 {
+        testSize = size
+
+        let prot = PROT_READ | PROT_WRITE
+        let flags = MAP_ANON | MAP_PRIVATE
+        let tag = Int32(VM_MEMORY_APPLICATION_SPECIFIC_1) << 24
+
+        let w = mmap(nil, size, prot, flags, tag, 0)
+        guard let wired = w, wired != MAP_FAILED else {
+            return errno
+        }
+        self.wired = wired
+
+        let b = mmap(nil, maxBufferSize, prot, flags, tag, 0)
+        guard let buffer = b, buffer != MAP_FAILED else {
+            return errno
+        }
+        buf = buffer
+
+        guard let bytes = valloc(size) else {
+            return ENOMEM
+        }
+        randomBytes = bytes
+        arc4random_buf(bytes, size)
+
+        let limit = size / 4096
+        randomOffsetSize = limit * MemoryLayout<off_t>.size
+        let o = mmap(nil, randomOffsetSize, prot, flags, tag, 0)
+        guard let rawOffsets = o, rawOffsets != MAP_FAILED else {
+            return errno
+        }
+        let offsets = rawOffsets.assumingMemoryBound(to: off_t.self)
+        randomOffsets = offsets
+
+        var r = mlock(offsets, randomOffsetSize)
+        if r != 0 {
+            return r
+        }
+
+        for i in 0..<limit {
+            offsets[i] = off_t(i * 4096)
+        }
+        // Durstenfeld's shuffle.
+        if limit > 1 {
+            for i in stride(from: limit - 1, to: 0, by: -1) {
+                let j = Int(arc4random_uniform(UInt32(i + 1)))
+                let tmp = offsets[j]
+                offsets[j] = offsets[i]
+                offsets[i] = tmp
+            }
+        }
+
+        r = mlock(wired, size)
+        if r != 0 {
+            return r
+        }
+
+        r = mlock(buffer, maxBufferSize)
+        if r != 0 {
+            return r
+        }
+
+        return r
+    }
+
+    func cleanup() -> Int32 {
+        var r: Int32 = 0
+
+        if let bytes = randomBytes {
+            free(bytes)
+            randomBytes = nil
+        }
+
+        if let wired {
+            r = munlock(wired, testSize)
+            r = munmap(wired, testSize)
+            self.wired = nil
+        }
+
+        if let buf {
+            r = munlock(buf, maxBufferSize)
+            r = munmap(buf, maxBufferSize)
+            self.buf = nil
+        }
+
+        if let offsets = randomOffsets {
+            r = munlock(offsets, randomOffsetSize)
+            r = munmap(offsets, randomOffsetSize)
+            randomOffsets = nil
+            randomOffsetSize = 0
+        }
+
+        return r
+    }
+
+    // MARK: Measurement
+
+    /// Runs one memory benchmark pass and returns GB/s.
+    func measure(
+        sequential: MemorySequential,
+        access: MemoryAccess,
+        size: Int,
+        threadCount: Int,
+        blockSize: Int,
+        kind: MemoryKind,
+        pattern: MemoryValuePattern
+    ) -> Float {
+        guard let wired, let buf, size > 0, blockSize > 0, threadCount > 0 else {
+            return 0
+        }
+
+        let isRead = access == .read
+        if isRead {
+            let set: MemoryKernel = pattern == .random ? kernelMemmove : kernelMemzero
+            _ = set(wired, randomBytes, size)
+        } else if kind == .temporal || kind == .nonTemporal {
+            // Only these write operations read from the scratch buffer. The
+            // memmove (bzero) and rep (rbzero) writes always store zeros.
+            if pattern == .random {
+                arc4random_buf(buf, maxBufferSize)
+            } else {
+                _ = kernelMemzero(buf, nil, maxBufferSize)
+            }
+        }
+
+        let limit = size / blockSize
+        let gate = UnsafeMutablePointer<Atomic<Bool>>.allocate(capacity: 1)
+        gate.initialize(to: Atomic(false))
+        let index = UnsafeMutablePointer<Atomic<Int>>.allocate(capacity: 1)
+        index.initialize(to: Atomic(0))
+        let doneCount = UnsafeMutablePointer<Int>.allocate(capacity: 1)
+        doneCount.initialize(to: 0)
+        let doneMutex = UnsafeMutablePointer<pthread_mutex_t>.allocate(capacity: 1)
+        doneMutex.initialize(to: pthread_mutex_t())
+        let doneCond = UnsafeMutablePointer<pthread_cond_t>.allocate(capacity: 1)
+        doneCond.initialize(to: pthread_cond_t())
+        pthread_mutex_init(doneMutex, nil)
+        pthread_cond_init(doneCond, nil)
+        defer {
+            pthread_cond_destroy(doneCond)
+            pthread_mutex_destroy(doneMutex)
+            doneCond.deallocate()
+            doneMutex.deallocate()
+            doneCount.deallocate()
+            index.deallocate()
+            gate.deallocate()
+        }
+
+        let op = operation(kind: kind, isRead: isRead)
+        let entry: @convention(c) (UnsafeMutableRawPointer) -> UnsafeMutableRawPointer?
+        switch (sequential, access) {
+        case (.sequential, .read): entry = sequentialReadWorker
+        case (.sequential, .write): entry = sequentialWriteWorker
+        case (.random, .read): entry = randomReadWorker
+        case (.random, .write): entry = randomWriteWorker
+        }
+
+        let threads = UnsafeMutablePointer<pthread_t?>.allocate(capacity: threadCount)
+        threads.initialize(repeating: nil, count: threadCount)
+        let contexts = UnsafeMutablePointer<WorkerContext>.allocate(capacity: threadCount)
+        defer {
+            contexts.deinitialize(count: threadCount)
+            contexts.deallocate()
+            threads.deallocate()
+        }
+
+        for i in 0..<threadCount {
+            contexts.advanced(by: i).initialize(to: WorkerContext(
+                threadIndex: i,
+                threadCount: threadCount,
+                blockSize: blockSize,
+                limit: limit,
+                op: op,
+                gate: gate,
+                index: index,
+                doneCount: doneCount,
+                doneMutex: doneMutex,
+                doneCond: doneCond,
+                wired: wired,
+                buf: buf,
+                offsets: randomOffsets,
+                euid: euid
+            ))
+        }
+
+        // Spawn the workers first. They wait on the gate, so thread creation
+        // is not part of the measured interval.
+        var created = 0
+        for i in 0..<threadCount {
+            if pthread_create(threads.advanced(by: i), nil, entry, contexts.advanced(by: i)) == 0 {
+                created += 1
+            } else {
+                break
+            }
+        }
+
+        if created != threadCount {
+            // Release the threads that exist and bail out.
+            gate.pointee.store(true, ordering: .sequentiallyConsistent)
+            for i in 0..<created {
+                pthread_join(threads[i]!, nil)
+            }
+            return 0
+        }
+
+        let start = mach_absolute_time()
+        gate.pointee.store(true, ordering: .sequentiallyConsistent)
+
+        pthread_mutex_lock(doneMutex)
+        while doneCount.pointee < created {
+            pthread_cond_wait(doneCond, doneMutex)
+        }
+        pthread_mutex_unlock(doneMutex)
+        let end = mach_absolute_time()
+
+        for i in 0..<created {
+            pthread_join(threads[i]!, nil)
+        }
+
+        let seconds = Double(end - start) * timebase / 1_000_000_000.0
+        guard seconds > 0 else { return 0 }
+        return Float(Double(size) / seconds / 1_000_000_000.0)
+    }
+
+    // MARK: Kernels
+
+    private func operation(kind: MemoryKind, isRead: Bool) -> MemoryKernel {
+        switch kind {
+        case .memmove:
+            return isRead ? kernelMemmove : kernelMemzero
+        case .temporal:
+            return isRead ? kernels.temporalRead : kernels.temporalWrite
+        case .nonTemporal:
+            return isRead ? kernels.nonTemporalRead : kernels.nonTemporalWrite
+#if arch(x86_64)
+        case .rep:
+            return isRead ? kernelRbread : kernelRbzero
+#endif
+        }
+    }
+
+    private static func resolveKernels() -> Kernels {
+#if arch(x86_64)
+        var temporalRead = kernelTbread
+        var temporalWrite = kernelTbzero
+        var nonTemporalRead = kernelNtbread
+        var nonTemporalWrite = kernelNtbzero
+
+        if sysctlInt32("hw.optional.sse4_1") != 0 {
+            nonTemporalRead = kernelNtbreadSse41
+            nonTemporalWrite = kernelNtbzeroSse41
+        }
+        if sysctlInt32("hw.optional.avx2_0") != 0 {
+            temporalRead = kernelTbreadAvx2
+            nonTemporalRead = kernelNtbreadAvx2
+            temporalWrite = kernelTbzeroAvx2
+            nonTemporalWrite = kernelNtbzeroAvx2
+        }
+        return Kernels(
+            temporalRead: temporalRead,
+            temporalWrite: temporalWrite,
+            nonTemporalRead: nonTemporalRead,
+            nonTemporalWrite: nonTemporalWrite
+        )
+#else
+        return Kernels(
+            temporalRead: kernelTbread,
+            temporalWrite: kernelTbzero,
+            nonTemporalRead: kernelNtbread,
+            nonTemporalWrite: kernelNtbzero
+        )
+#endif
+    }
+
+#if arch(x86_64)
+    private static func sysctlInt32(_ name: String) -> Int32 {
+        var value: Int32 = 0
+        var len = MemoryLayout<Int32>.size
+        sysctlbyname(name, &value, &len, nil, 0)
+        return value
+    }
+#endif
+}
+
+// MARK: - Workers
+
+private struct WorkerContext {
+    var threadIndex: Int
+    var threadCount: Int
+    var blockSize: Int
+    var limit: Int
+    var op: MemoryKernel
+    var gate: UnsafeMutablePointer<Atomic<Bool>>
+    var index: UnsafeMutablePointer<Atomic<Int>>
+    var doneCount: UnsafeMutablePointer<Int>
+    var doneMutex: UnsafeMutablePointer<pthread_mutex_t>
+    var doneCond: UnsafeMutablePointer<pthread_cond_t>
+    var wired: UnsafeMutableRawPointer
+    var buf: UnsafeMutableRawPointer
+    var offsets: UnsafeMutablePointer<off_t>?
+    var euid: uid_t
+}
+
+@inline(__always)
+private func waitForStart(_ context: WorkerContext) {
+    while !context.gate.pointee.load(ordering: .sequentiallyConsistent) {
+        sched_yield()
+    }
+}
+
+@inline(__always)
+private func markDone(_ context: WorkerContext) {
+    pthread_mutex_lock(context.doneMutex)
+    context.doneCount.pointee += 1
+    if context.doneCount.pointee == context.threadCount {
+        pthread_cond_signal(context.doneCond)
+    }
+    pthread_mutex_unlock(context.doneMutex)
+}
+
+private func setMaxPriority(euid: uid_t) {
+    var policy: Int32 = 0
+    var param = sched_param()
+    let tid = pthread_self()
+    guard pthread_getschedparam(tid, &policy, &param) == 0 else {
+        return
+    }
+    if euid == 0 {
+        policy = SCHED_FIFO
+    }
+    param.sched_priority = sched_get_priority_max(policy)
+    _ = pthread_setschedparam(tid, policy, &param)
+}
+
+private func sequentialReadWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
+    let context = raw.assumingMemoryBound(to: WorkerContext.self).pointee
+    setMaxPriority(euid: context.euid)
+    waitForStart(context)
+
+    let perThread = context.limit / context.threadCount
+    let dst = context.buf.advanced(by: context.blockSize * context.threadIndex)
+    for _ in 0..<perThread {
+        let bi = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+        _ = context.op(dst, context.wired.advanced(by: context.blockSize * bi), context.blockSize)
+    }
+    markDone(context)
+    return nil
+}
+
+private func sequentialWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
+    let context = raw.assumingMemoryBound(to: WorkerContext.self).pointee
+    setMaxPriority(euid: context.euid)
+    waitForStart(context)
+
+    let perThread = context.limit / context.threadCount
+    let src = context.buf.advanced(by: context.blockSize * context.threadIndex)
+    for _ in 0..<perThread {
+        let bi = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+        _ = context.op(context.wired.advanced(by: context.blockSize * bi), src, context.blockSize)
+    }
+    markDone(context)
+    return nil
+}
+
+private func randomReadWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
+    let context = raw.assumingMemoryBound(to: WorkerContext.self).pointee
+    setMaxPriority(euid: context.euid)
+    waitForStart(context)
+
+    let perThread = context.limit / context.threadCount
+    let dst = context.buf.advanced(by: context.blockSize * context.threadIndex)
+    if let offsets = context.offsets {
+        for _ in 0..<perThread {
+            let bi = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+            _ = context.op(dst, context.wired.advanced(by: Int(offsets[bi])), context.blockSize)
+        }
+    }
+    markDone(context)
+    return nil
+}
+
+private func randomWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
+    let context = raw.assumingMemoryBound(to: WorkerContext.self).pointee
+    setMaxPriority(euid: context.euid)
+    waitForStart(context)
+
+    let perThread = context.limit / context.threadCount
+    let src = context.buf.advanced(by: context.blockSize * context.threadIndex)
+    if let offsets = context.offsets {
+        for _ in 0..<perThread {
+            let bi = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
+            _ = context.op(context.wired.advanced(by: Int(offsets[bi])), src, context.blockSize)
+        }
+    }
+    markDone(context)
+    return nil
+}

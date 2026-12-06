@@ -72,6 +72,6 @@ SwiftMark/             SwiftUI app sources
   Helpers/             System info, volumes, localization
   Views/               Disk, memory and settings screens
   Resources/           Assets (app icon)
-CMemmark/              C11 memory benchmark library
+CMemmark/              Memory kernels (inline asm) and C11 atomics
 docs/                  Documentation
 ```

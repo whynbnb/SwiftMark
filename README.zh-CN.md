@@ -14,7 +14,7 @@
 
 > Vibe Coding 而成（DeepSeek V4.1 Flash 1017 / OpenCode）
 
-原生 macOS 磁盘与内存性能测试工具，使用 SwiftUI 构建，并内置 C 内存测试核心。
+原生 macOS 磁盘与内存性能测试工具，使用 SwiftUI 构建，内存测试的内核由手写汇编实现。
 
 ## 功能
 

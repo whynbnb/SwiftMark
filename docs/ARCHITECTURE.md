@@ -3,7 +3,7 @@
 SwiftMark is a SwiftUI app with two targets:
 
 - **SwiftMark** — the macOS app (SwiftUI, Swift 6)
-- **CMemmark** — the memory benchmark core, written in C11
+- **CMemmark** — hand-written memory kernels (inline assembly) plus atomic helpers
 
 ## Targets
 
@@ -21,8 +21,8 @@ Components/
   ResultCellView    Result bars and rows
 Engines/
   DiskBenchmarkEngine    POSIX disk benchmark
-  MemoryBenchmarkEngine  Bridges to CMemmark
-  CMemmarkBridge         @_silgen_name declarations
+  MemoryBenchmarkEngine  Orchestrates memory test phases
+  MemoryBenchCore        Swift benchmark core (alloc, threads, timing)
 Helpers/
   SystemInfo        CPU / memory / disk information
   VolumeManager     Volume enumeration
@@ -33,8 +33,15 @@ Helpers/
 
 ### CMemmark
 
-The C memory benchmark core (`mm_init` / `mm_prep` / `mm_memmark` /
-`mm_cleanup`), plus a small `swift_atomic.c` used by the disk engine.
+Only the memory-touching kernels remain in C, because the non-temporal hints
+(`ldnp` / `stnp` on arm64, `movntdqa` / `movntdq` and `rep movsb` / `stosb` on
+x86_64) require inline assembly that Swift cannot express:
+
+- arm64: `tbread`, `ntbread`, `tbzero`, `ntbzero`
+- x86_64: the same four plus SSE4.1 / AVX2 variants and `rbread` / `rbzero`
+- `memzero` (a `bzero` wrapper used by the memmove write test)
+
+`swift_atomic.c` provides small C11 atomics for the disk engine.
 
 ## Disk engine
 
@@ -43,8 +50,9 @@ The C memory benchmark core (`mm_init` / `mm_prep` / `mm_memmark` /
 - Test file created on the selected volume with `F_PREALLOCATE` and opened with
   `F_NOCACHE` so the page cache does not distort results.
 - `pread` / `pwrite` issued from `pthread` worker threads (queue depth = thread count).
-- Wired 1 MiB I/O buffer via `mmap` + `mlock`; random offsets stored in a wired
-  segment table and shuffled between iterations.
+- Wired 8 MiB I/O buffer via `mmap` + `mlock`; per-I/O slices are rotated so
+  concurrent threads do not share cache lines. Random offsets are stored in a
+  wired segment table and shuffled between iterations.
 - A C atomic counter distributes segments across threads; elapsed time uses
   `mach_absolute_time`.
 - Median of all iterations is reported in MB/s and IOPS.
@@ -54,14 +62,22 @@ root mount itself is not writable.
 
 ## Memory engine
 
-`MemoryBenchmarkEngine` orchestrates the C core:
+`MemoryBenchmarkEngine` orchestrates the phases and `MemoryBenchCore` implements
+the measurement:
 
-- `cm_init` once at startup, `cm_prep` before each read/write phase, `cm_cleanup`
-  afterwards.
+- `MemoryBenchCore` owns the wired test buffer, the scratch buffer, the random
+  byte source and the shuffled 4 KiB offset table. `prepare` maps and wires the
+  buffers, `cleanup` releases them.
 - Each operation (`memmove`, `temporal`, `non-temporal`, and `rep` on x86_64) is
   measured for every iteration; the median is kept.
-- Blocking C calls are dispatched to a background queue so the main thread and
-  UI stay responsive.
+- Worker threads are created before timing starts and wait on an atomic gate.
+  The clock runs from gate release until the last worker signals completion via
+  a condition variable, so thread creation and `pthread_join` are excluded.
+- Work is dispatched to a background queue so the main thread and UI stay
+  responsive.
+
+The kernels themselves are still called from C (`@_silgen_name` declarations);
+only the orchestration is Swift.
 
 ## Concurrency
 
@@ -73,6 +89,9 @@ The app builds in Swift 6 language mode with complete strict concurrency.
   access is externally serialized.
 - The stop flag is passed to `@Sendable` dispatch closures through a small
   `UnsafeSendable` wrapper.
+- `MemoryBenchCore` owns mutable raw pointers and is marked
+  `@unchecked Sendable`; the engine calls it serially, so no internal lock is
+  needed.
 
 ## UI & localization
 
