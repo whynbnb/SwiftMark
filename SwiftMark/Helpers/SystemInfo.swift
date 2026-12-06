@@ -46,10 +46,11 @@ struct SystemInfo {
         return value
     }
 
+    private static let cachedMemoryType: String = loadMemoryType()
+
     static var memoryInfoString: String {
         let memGiB = Double(memSize) / 1_073_741_824.0
-        let memType = getMemoryType()
-        return "\(memType) \(String(format: "%.0f", memGiB))GB / \(cpuBrandString)"
+        return "\(cachedMemoryType) \(String(format: "%.0f", memGiB))GB / \(cpuBrandString)"
     }
 
     static func diskInfoString(for volume: VolumeInfo, freeLabel: String = "Free") -> String {
@@ -61,7 +62,7 @@ struct SystemInfo {
         return "\(prefix) \(sizeStr)GB (\(freeLabel): \(freeStr)GB)"
     }
 
-    private static func getMemoryType() -> String {
+    private static func loadMemoryType() -> String {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/system_profiler")
         task.arguments = ["SPMemoryDataType"]

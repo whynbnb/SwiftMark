@@ -135,5 +135,17 @@ enum L10n {
         "Light": "浅色",
         "Dark": "深色",
         "General": "通用",
+        "Duration": "时长",
+        "Unlimited": "不限",
+        "Read-only": "只读",
+
+        // Errors
+        "The selected volume is not writable.": "所选磁盘不可写。",
+        "Not enough free space on the selected volume.": "所选磁盘可用空间不足。",
+        "Failed to allocate the test buffer.": "无法分配测试缓冲区。",
+        "Failed to prepare the test file (error %d).": "无法创建测试文件（错误 %d）。",
+        "Failed to write the test file.": "无法写入测试文件。",
+        "I/O error (error %d).": "I/O 错误（错误 %d）。",
+        "Memory prepare failed (error %d).": "内存测试准备失败（错误 %d）。",
     ]
 }

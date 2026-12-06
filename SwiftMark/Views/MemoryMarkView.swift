@@ -26,6 +26,20 @@ struct MemoryMarkView: View {
 
     private let testKinds: [TestKind] = [.seqQT, .seq, .rnd4kQT, .rnd4k]
 
+    private static let allSizeOptions = [64, 128, 256, 512, 1024, 2048]
+
+    private var maxTestSizeMiB: Int {
+        max(64, Int(SystemInfo.memSize / 8 / 1024 / 1024))
+    }
+
+    private var sizeOptions: [Int] {
+        Self.allSizeOptions.filter { $0 <= maxTestSizeMiB }
+    }
+
+    private func sizeLabel(_ mib: Int) -> String {
+        mib >= 1024 ? "\(mib / 1024) GiB" : "\(mib) MiB"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             systemInfoBar
@@ -42,6 +56,13 @@ struct MemoryMarkView: View {
 
             Divider()
             progressSection
+        }
+        .onAppear { clampTestSize() }
+    }
+
+    private func clampTestSize() {
+        if testSizeMiB > maxTestSizeMiB {
+            testSizeMiB = maxTestSizeMiB
         }
     }
 
@@ -74,12 +95,9 @@ struct MemoryMarkView: View {
 
                 configLabel(loc("Test Size"))
                 Picker("", selection: $testSizeMiB) {
-                    Text("64 MiB").tag(64)
-                    Text("128 MiB").tag(128)
-                    Text("256 MiB").tag(256)
-                    Text("512 MiB").tag(512)
-                    Text("1 GiB").tag(1024)
-                    Text("2 GiB").tag(2048)
+                    ForEach(sizeOptions, id: \.self) { size in
+                        Text(sizeLabel(size)).tag(size)
+                    }
                 }
                 .labelsHidden()
                 .frame(width: 96)
@@ -123,6 +141,18 @@ struct MemoryMarkView: View {
                 .disabled(engine.isRunning)
 
                 Spacer()
+            }
+
+            GridRow {
+                configLabel(loc("Interval"))
+                Picker("", selection: $interval) {
+                    ForEach([0, 1, 2, 3, 5, 10, 15, 30], id: \.self) {
+                        Text("\($0)s").tag($0)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 72)
+                .disabled(engine.isRunning)
             }
         }
         .padding(12)
@@ -204,10 +234,17 @@ struct MemoryMarkView: View {
                     .scaleEffect(0.6)
                     .frame(width: 16, height: 16)
             }
-            Text(engine.progressMessage)
-                .font(.system(size: 10, weight: .regular, design: .monospaced))
-                .foregroundColor(.secondary)
-                .lineLimit(1)
+            if let error = engine.errorMessage {
+                Text(error)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundColor(.red)
+                    .lineLimit(2)
+            } else {
+                Text(engine.progressMessage)
+                    .font(.system(size: 10, weight: .regular, design: .monospaced))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
             Spacer()
         }
         .padding(.horizontal, 16)

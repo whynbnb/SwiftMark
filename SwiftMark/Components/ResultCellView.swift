@@ -18,7 +18,7 @@ struct ResultCellView: View {
                                 ? Color.accentColor.opacity(0.55)
                                 : Color.gray.opacity(0.2)
                         )
-                        .frame(width: max(barFraction * geo.size.width, 0))
+                        .frame(width: min(max(barFraction * geo.size.width, 0), geo.size.width))
 
                     if !isActive {
                         RoundedRectangle(cornerRadius: 3)

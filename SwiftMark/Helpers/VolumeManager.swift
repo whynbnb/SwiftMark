@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 import DiskArbitration
 
 struct VolumeInfo: Identifiable {
@@ -21,10 +22,32 @@ class VolumeManager: ObservableObject {
     @Published var selectedVolumeIndex: Int = 0
 
     private var daSession: DASession?
+    nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
 
     init() {
         daSession = DASessionCreate(kCFAllocatorDefault)
         refreshVolumes()
+
+        let center = NSWorkspace.shared.notificationCenter
+        let names: [Notification.Name] = [
+            NSWorkspace.didMountNotification,
+            NSWorkspace.didUnmountNotification,
+            NSWorkspace.didRenameVolumeNotification,
+        ]
+        for name in names {
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    self?.refreshVolumes()
+                }
+            })
+        }
+    }
+
+    deinit {
+        let center = NSWorkspace.shared.notificationCenter
+        for observer in observers {
+            center.removeObserver(observer)
+        }
     }
 
     var selectedVolume: VolumeInfo? {
@@ -38,13 +61,18 @@ class VolumeManager: ObservableObject {
     }
 
     func refreshVolumes() {
+        let previousMountPoint = selectedVolume?.mountPoint
         volumes = Self.scanMountInfo(daSession: daSession)
-        if selectedVolumeIndex >= volumes.count {
+
+        if let previousMountPoint,
+           let index = volumes.firstIndex(where: { $0.mountPoint == previousMountPoint }) {
+            selectedVolumeIndex = index
+        } else if selectedVolumeIndex >= volumes.count {
             selectedVolumeIndex = volumes.isEmpty ? 0 : volumes.count - 1
         }
     }
 
-    static func testFilePath(for directory: String) -> String {
+    nonisolated static func testFilePath(for directory: String) -> String {
         let pid = ProcessInfo.processInfo.processIdentifier
         let r1 = arc4random()
         let r2 = arc4random()

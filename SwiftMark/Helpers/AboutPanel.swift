@@ -1,7 +1,9 @@
 import AppKit
 
 enum AboutPanel {
-    static let version = "1.0"
+    static var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+    }
 
     @MainActor
     static func show() {

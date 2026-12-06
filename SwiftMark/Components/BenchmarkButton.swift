@@ -24,6 +24,7 @@ struct BenchmarkButton: View {
         }
         .buttonStyle(.plain)
         .disabled(isRunning && !isActive)
+        .opacity(isRunning && !isActive ? 0.45 : 1)
     }
 
     private var buttonForeground: Color {

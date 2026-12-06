@@ -733,8 +733,29 @@ float mm_memmark(MM_SEQ_RANDOM seqRandom, MM_READ_WRITE readWrite, size_t size, 
 {
     //printf("%s %s %d%s T%-2d (kind: %s, value: %s)...\n", (readWrite == MM_READ)? "reading": "writing", (seqRandom == MM_SEQ)? "SEQ": "RND", getN(bs), getPrefix(bs), (int)nt, getTypeName(kind, readWrite), getValueName(value));
     // fill random bytes for MM_VALUE_RANDOM. fill zero for MM_VALUE_ZERO.
-    memmove_t setTestValue = (value == MM_VALUE_RANDOM)? memmove: memzero;
-    setTestValue(wired, randomBytes, size);
+    // The "read" tests copy from the wired buffer, so the value pattern must be
+    // prepared there. The "write" tests copy from the shared scratch buffer, so
+    // prepare that buffer instead. This keeps the Random / Zero-fill setting
+    // meaningful for both directions and avoids copying the full test size for
+    // writes (the wired buffer is only a destination there).
+    if (readWrite == MM_READ)
+    {
+        memmove_t setTestValue = (value == MM_VALUE_RANDOM)? memmove: memzero;
+        setTestValue(wired, randomBytes, size);
+    }
+    else if (kind == MM_TEMPORAL || kind == MM_NON_TEMPORAL)
+    {
+        // Only these write operations read from the scratch buffer. The
+        // memmove (bzero) and rep (rbzero) writes always store zeros.
+        if (value == MM_VALUE_RANDOM)
+        {
+            arc4random_buf(buf, MM_MAX_BUF_SIZE);
+        }
+        else
+        {
+            bzero(buf, MM_MAX_BUF_SIZE);
+        }
+    }
 
     if (isTerminal)
     {
@@ -920,6 +941,11 @@ int mm_prep(size_t ts)
 #else
     randomBytes = valloc(testSize);
 #endif
+
+    KSLog("randomBytes: %p\n", randomBytes);
+    if (randomBytes == NULL) {
+        return ENOMEM;
+    }
 
     // fill random bytes
     arc4random_buf(randomBytes, testSize);

@@ -11,7 +11,7 @@ class MemoryBenchmarkEngine: ObservableObject {
     @Published var isRunning = false
     @Published var progressMessage = ""
     @Published var progressPercent = 0
-
+    @Published var errorMessage: String?
     @Published var results: [String: MemTestResult] = [:]
 
     private var stopped = false
@@ -41,7 +41,16 @@ class MemoryBenchmarkEngine: ObservableObject {
         config.kind = kind
         isRunning = true
         stopped = false
-        results.removeAll()
+        errorMessage = nil
+        progressMessage = ""
+
+        // Only clear the results for the test being run. "All" clears everything.
+        if kind == .all {
+            results.removeAll()
+        } else {
+            results.removeValue(forKey: "\(kind.rawValue)-read")
+            results.removeValue(forKey: "\(kind.rawValue)-write")
+        }
 
         let cfg = config
 
@@ -49,7 +58,9 @@ class MemoryBenchmarkEngine: ObservableObject {
             await runBenchmark(cfg: cfg)
             await MainActor.run {
                 self.isRunning = false
-                self.progressMessage = L10n.t("Done")
+                if self.errorMessage == nil {
+                    self.progressMessage = L10n.t("Done")
+                }
             }
         }
     }
@@ -70,14 +81,14 @@ class MemoryBenchmarkEngine: ObservableObject {
         let testSize = Int(cfg.testSizeMiB * miB)
 
         for kind in allTests {
-            guard !stopped else { break }
+            guard !stopped, errorMessage == nil else { break }
 
             let blockSize: Int = Int((kind == .seqQT || kind == .seq) ? miB : 4 * kiB)
             let isRandom = (kind == .rnd4kQT || kind == .rnd4k)
             let nt: Int = (kind == .seqQT) ? cfg.seqThread : (kind == .rnd4kQT) ? cfg.randomThread : 1
 
             for isRead in [true, false] {
-                guard !stopped else { break }
+                guard !stopped, errorMessage == nil else { break }
                 await sendProgress(kind: kind, isRead: isRead, preparing: true, run: 0, of: 0)
 
                 let prepResult = await withCheckedContinuation { (continuation: CheckedContinuation<Int32, Never>) in
@@ -87,7 +98,13 @@ class MemoryBenchmarkEngine: ObservableObject {
                     }
                 }
                 if prepResult != 0 {
-                    progressMessage = "Error: memmark prep failed (\(prepResult))"
+                    errorMessage = String(format: L10n.t("Memory prepare failed (error %d)."), prepResult)
+                    _ = await withCheckedContinuation { (continuation: CheckedContinuation<Int32, Never>) in
+                        DispatchQueue.global(qos: .userInitiated).async {
+                            let r = cm_cleanup()
+                            continuation.resume(returning: r)
+                        }
+                    }
                     return
                 }
 
@@ -101,7 +118,7 @@ class MemoryBenchmarkEngine: ObservableObject {
                 let value: CMValue = cfg.isRandom ? CM_VALUE_RANDOM : CM_VALUE_ZERO
 
                 for run in 1...cfg.iteration {
-                    guard !stopped else { break }
+                    guard !stopped, errorMessage == nil else { break }
                     await sendProgress(kind: kind, isRead: isRead, preparing: false, run: run, of: cfg.iteration)
 
                     for op in MemOperationType.allCases {
@@ -124,7 +141,7 @@ class MemoryBenchmarkEngine: ObservableObject {
                     }
                 }
 
-                if !stopped {
+                if !stopped, errorMessage == nil {
                     var medianScores: [String: Float] = [:]
                     for (key, values) in scoreArrays {
                         medianScores[key] = values.median
@@ -134,7 +151,7 @@ class MemoryBenchmarkEngine: ObservableObject {
                     results[key] = result
                 }
 
-                if !stopped && cfg.interval > 0 {
+                if !stopped, errorMessage == nil, cfg.interval > 0 {
                     await waitInterval(cfg.interval)
                 }
             }

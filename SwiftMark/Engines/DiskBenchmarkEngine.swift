@@ -6,10 +6,41 @@ private func swiftVMMakeTag(_ tag: Int32) -> Int32 {
     return tag << 24
 }
 
-/// Wraps a raw pointer so it can be captured by `@Sendable` closures.
-/// The benchmark engine guarantees the pointed-to memory outlives the work.
-private struct UnsafeSendable<T>: @unchecked Sendable {
-    let value: T
+// MARK: - Atomic helpers (backed by CMemmark/swift_atomic.c)
+
+final class AtomicBool: @unchecked Sendable {
+    let ptr: OpaquePointer
+
+    init(_ value: Bool = false) {
+        ptr = swift_atomic_bool_create(value)
+    }
+
+    deinit {
+        swift_atomic_bool_destroy(ptr)
+    }
+
+    var value: Bool {
+        get { swift_atomic_bool_get(ptr) }
+        set { swift_atomic_bool_set(ptr, newValue) }
+    }
+}
+
+final class AtomicInt: @unchecked Sendable {
+    let ptr: OpaquePointer
+
+    init(_ value: Int32 = 0) {
+        ptr = swift_atomic_int_create(value)
+    }
+
+    deinit {
+        swift_atomic_int_destroy(ptr)
+    }
+
+    var value: Int32 { swift_atomic_int_get(ptr) }
+
+    func setIfZero(_ value: Int32) {
+        swift_atomic_int_set_if_zero(ptr, value)
+    }
 }
 
 struct DiskTestResult {
@@ -25,11 +56,12 @@ class DiskBenchmarkEngine: ObservableObject {
     @Published var isRunning = false
     @Published var progressMessage = ""
     @Published var progressPercent = 0
+    @Published var errorMessage: String?
     @Published var results: [String: DiskTestResult] = [:]
 
     private var _stopped = false
     private var task: Task<Void, Never>?
-    private var stoppedPtr: UnsafeMutablePointer<Bool>?
+    private var stoppedFlag: AtomicBool?
 
     struct Config {
         var kind: TestKind = .all
@@ -50,35 +82,43 @@ class DiskBenchmarkEngine: ObservableObject {
         config.kind = kind
         isRunning = true
         _stopped = false
-        results.removeAll()
+        errorMessage = nil
+        progressMessage = ""
 
-        let ptr = UnsafeMutablePointer<Bool>.allocate(capacity: 1)
-        ptr.initialize(to: false)
-        stoppedPtr = ptr
+        // Only clear the results for the test being run. "All" clears everything.
+        if kind == .all {
+            results.removeAll()
+        } else {
+            results.removeValue(forKey: "\(kind.rawValue)-read")
+            results.removeValue(forKey: "\(kind.rawValue)-write")
+        }
+
+        let stopped = AtomicBool(false)
+        stoppedFlag = stopped
 
         let cfg = config
 
         task = Task { [weak self] in
-            await self?.runBenchmark(cfg: cfg, stoppedPtr: ptr)
-            ptr.deallocate()
+            await self?.runBenchmark(cfg: cfg, stopped: stopped)
             await MainActor.run {
-                self?.stoppedPtr = nil
+                self?.stoppedFlag = nil
                 self?.isRunning = false
-                self?.progressMessage = L10n.t("Done")
+                if self?.errorMessage == nil {
+                    self?.progressMessage = L10n.t("Done")
+                }
             }
         }
     }
 
     func stop() {
         _stopped = true
-        stoppedPtr?.pointee = true
+        stoppedFlag?.value = true
         task?.cancel()
     }
 
     private var isStopped: Bool { _stopped }
 
-    private func runBenchmark(cfg: Config, stoppedPtr: UnsafeMutablePointer<Bool>) async {
-        let stopped = UnsafeSendable(value: stoppedPtr)
+    private func runBenchmark(cfg: Config, stopped: AtomicBool) async {
         let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "measuring storage performance")
         defer { ProcessInfo.processInfo.endActivity(activity) }
 
@@ -86,18 +126,35 @@ class DiskBenchmarkEngine: ObservableObject {
             ? [.seqQT, .seq, .rnd4kQT, .rnd4k]
             : [cfg.kind]
 
-        let kiB: UInt64 = 1024
         let miB: UInt64 = 1024 * 1024
-
-        // Wire memory once at the beginning (1 MiB wired buffer for I/O, random offset table)
-        // This matches ObjC: initWithAttributes calls wire() once
         let testSize = cfg.testSizeMiB * miB
-        // Need random offsets for any 4K test kind
+
+        // Preflight: the volume must be writable and large enough for the test file.
+        let (freeSpace, isWritable): (UInt64?, Bool) =
+            await withCheckedContinuation { (continuation: CheckedContinuation<(UInt64?, Bool), Never>) in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let fm = FileManager.default
+                    let writable = fm.isWritableFile(atPath: cfg.path)
+                    let attrs = try? fm.attributesOfFileSystem(forPath: cfg.path)
+                    let free = (attrs?[FileAttributeKey.systemFreeSize] as? NSNumber)?.uint64Value
+                    continuation.resume(returning: (free, writable))
+                }
+            }
+
+        guard isWritable else {
+            errorMessage = L10n.t("The selected volume is not writable.")
+            return
+        }
+        if let freeSpace, freeSpace < testSize + 64 * miB {
+            errorMessage = L10n.t("Not enough free space on the selected volume.")
+            return
+        }
+
         let needsRandom = allTests.contains { $0 == .rnd4kQT || $0 == .rnd4k }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+        let wireError = await withCheckedContinuation { (continuation: CheckedContinuation<Int32, Never>) in
             DispatchQueue.global(qos: .userInitiated).async {
-                DiskBenchmarkRunner.wire(testSize: testSize, isRandom: needsRandom)
-                continuation.resume()
+                let result = DiskBenchmarkRunner.wire(testSize: testSize, isRandom: needsRandom)
+                continuation.resume(returning: result)
             }
         }
 
@@ -105,67 +162,85 @@ class DiskBenchmarkEngine: ObservableObject {
             DiskBenchmarkRunner.unwire()
         }
 
-        for kind in allTests {
-            guard !isStopped else { break }
+        guard wireError == 0 else {
+            errorMessage = L10n.t("Failed to allocate the test buffer.")
+            return
+        }
 
-            let blockSize: UInt64 = (kind == .seqQT || kind == .seq) ? miB : 4 * kiB
+        for kind in allTests {
+            guard !isStopped, errorMessage == nil else { break }
+
+            let blockSize: UInt64 = (kind == .seqQT || kind == .seq) ? miB : 4 * 1024
             let isRandom = (kind == .rnd4kQT || kind == .rnd4k)
             let qd: Int = (kind == .seqQT) ? cfg.seqQD : (kind == .rnd4kQT) ? cfg.randomQD : 1
 
             for isRead in [true, false] {
-                guard !isStopped else { break }
+                guard !isStopped, errorMessage == nil else { break }
+
                 sendProgress(kind: kind, isRead: isRead, preparing: true, run: 0, of: 0, cfg: cfg)
-                await warmup(path: cfg.path)
+
+                let warmedUp = await warmup(path: cfg.path, stopped: stopped)
+                guard warmedUp else {
+                    if !isStopped {
+                        errorMessage = L10n.t("Failed to write the test file.")
+                    }
+                    break
+                }
                 guard !isStopped else { break }
 
                 var mbpsScores: [Float] = []
                 var iopsScores: [Float] = []
 
                 let testFilePath = VolumeManager.testFilePath(for: cfg.path)
-                guard !isStopped else { break }
 
-                // prepare: create and open the test file (once per read/write test)
-                // matching ObjC: prepare opens the file, test runs multiple iterations
-                let fd = await withCheckedContinuation { (continuation: CheckedContinuation<Int32, Never>) in
+                let prepare = await withCheckedContinuation { (continuation: CheckedContinuation<DiskPrepareOutcome, Never>) in
                     DispatchQueue.global(qos: .userInitiated).async {
-                        let fd = DiskBenchmarkRunner.prepare(
+                        let outcome = DiskBenchmarkRunner.prepare(
                             path: testFilePath,
                             testSize: testSize,
                             isRead: isRead,
                             fillRandom: cfg.isRandom
                         )
-                        continuation.resume(returning: fd)
+                        continuation.resume(returning: outcome)
                     }
                 }
 
-                guard fd >= 0 else { break }
+                guard prepare.fd >= 0 else {
+                    errorMessage = String(format: L10n.t("Failed to prepare the test file (error %d)."), prepare.error)
+                    break
+                }
 
                 for run in 1...cfg.iteration {
-                    guard !isStopped else { break }
+                    guard !isStopped, errorMessage == nil else { break }
                     sendProgress(kind: kind, isRead: isRead, preparing: false, run: run, of: cfg.iteration, cfg: cfg)
 
-                    let (mbps, iops) = await withCheckedContinuation { continuation in
+                    let outcome = await withCheckedContinuation { (continuation: CheckedContinuation<DiskTestOutcome, Never>) in
                         DispatchQueue.global(qos: .userInitiated).async {
                             let result = DiskBenchmarkRunner.test(
-                                fd: fd,
+                                fd: prepare.fd,
                                 testSize: testSize,
                                 blockSize: blockSize,
                                 qd: qd,
                                 isRead: isRead,
                                 isRandom: isRandom,
                                 duration: cfg.duration,
-                                stopped: stopped.value
+                                stopped: stopped
                             )
                             continuation.resume(returning: result)
                         }
                     }
 
-                    if !isStopped {
-                        mbpsScores.append(mbps)
-                        iopsScores.append(iops)
+                    if outcome.error != 0 {
+                        errorMessage = String(format: L10n.t("I/O error (error %d)."), outcome.error)
+                        break
                     }
 
-                    // Re-shuffle random offsets between iterations (matching ObjC)
+                    if !isStopped {
+                        mbpsScores.append(outcome.mbps)
+                        iopsScores.append(outcome.iops)
+                    }
+
+                    // Re-shuffle random offsets between iterations (matching ObjC).
                     if isRandom {
                         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                             DispatchQueue.global(qos: .userInitiated).async {
@@ -175,8 +250,7 @@ class DiskBenchmarkEngine: ObservableObject {
                         }
                     }
 
-                    // Before each write iteration, refill wired buffer with new random data
-                    // (matching ObjC: fillValues called before each write iteration)
+                    // Before each write iteration, refill the wired buffer with new data.
                     if !isRead {
                         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                             DispatchQueue.global(qos: .userInitiated).async {
@@ -187,15 +261,15 @@ class DiskBenchmarkEngine: ObservableObject {
                     }
                 }
 
-                // cleanup: close and delete file (matching ObjC: cleanup after read/write)
+                // cleanup: close and delete file
                 await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                     DispatchQueue.global(qos: .userInitiated).async {
-                        DiskBenchmarkRunner.cleanup(fd: fd, path: testFilePath, isWrite: !isRead)
+                        DiskBenchmarkRunner.cleanup(fd: prepare.fd, path: testFilePath, isWrite: !isRead)
                         continuation.resume()
                     }
                 }
 
-                if !isStopped && !mbpsScores.isEmpty {
+                if !isStopped, errorMessage == nil, !mbpsScores.isEmpty {
                     let finalMbps = mbpsScores.median
                     let finalIops = iopsScores.median
                     let key = "\(kind.rawValue)-\(isRead ? "read" : "write")"
@@ -203,28 +277,41 @@ class DiskBenchmarkEngine: ObservableObject {
                     results[key] = result
                 }
 
-                if !isStopped && cfg.interval > 0 {
+                if !isStopped, errorMessage == nil, cfg.interval > 0 {
                     await waitInterval(cfg.interval)
                 }
             }
         }
     }
 
-    private func warmup(path: String) async {
-        let fm = FileManager.default
+    private func warmup(path: String, stopped: AtomicBool) async -> Bool {
         for i in 0..<30 {
-            guard !isStopped else { return }
+            if isStopped || stopped.value { return !isStopped }
             if i == 0 || i == 15 {
-                if fm.isWritableFile(atPath: path) {
-                    let warmupPath = VolumeManager.testFilePath(for: path)
-                    var byte: UInt8 = UInt8(truncatingIfNeeded: arc4random())
-                    let data = Data(bytes: &byte, count: 1)
-                    try? data.write(to: URL(fileURLWithPath: warmupPath))
-                    try? fm.removeItem(atPath: warmupPath)
+                let ok = await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        let fm = FileManager.default
+                        guard fm.isWritableFile(atPath: path) else {
+                            continuation.resume(returning: false)
+                            return
+                        }
+                        let warmupPath = VolumeManager.testFilePath(for: path)
+                        var byte: UInt8 = UInt8(truncatingIfNeeded: arc4random())
+                        let data = Data(bytes: &byte, count: 1)
+                        do {
+                            try data.write(to: URL(fileURLWithPath: warmupPath))
+                            try? fm.removeItem(atPath: warmupPath)
+                            continuation.resume(returning: true)
+                        } catch {
+                            continuation.resume(returning: false)
+                        }
+                    }
                 }
+                if !ok { return false }
             }
             try? await Task.sleep(nanoseconds: 100_000_000)
         }
+        return true
     }
 
     private func waitInterval(_ seconds: Int) async {
@@ -258,10 +345,20 @@ class DiskBenchmarkEngine: ObservableObject {
 
 // MARK: - Low-level benchmark runner (all calls on background thread)
 
+private struct DiskPrepareOutcome {
+    let fd: Int32
+    let error: Int32
+}
+
+private struct DiskTestOutcome {
+    let mbps: Float
+    let iops: Float
+    let error: Int32
+}
+
 private enum DiskBenchmarkRunner {
 
     private static let kiB: UInt64 = 1024
-    private static let miB: UInt64 = 1024 * 1024
     private static let mbDivisor: Double = 1_000_000.0
     private static let wiredSize: UInt64 = 1 * 1024 * 1024 // 1 MiB
 
@@ -273,7 +370,9 @@ private enum DiskBenchmarkRunner {
     nonisolated(unsafe) private static var randomSegmentMemory: UnsafeMutablePointer<UInt32>?
     nonisolated(unsafe) private static var randomSegSize: Int = 0
 
-    static func wire(testSize: UInt64, isRandom: Bool) {
+    static func wire(testSize: UInt64, isRandom: Bool) -> Int32 {
+        unwire()
+
         let prot = PROT_READ | PROT_WRITE
         let flags = MAP_ANON | MAP_PRIVATE
         let tag1 = swiftVMMakeTag(VM_MEMORY_APPLICATION_SPECIFIC_1)
@@ -282,14 +381,19 @@ private enum DiskBenchmarkRunner {
         if isRandom {
             let segCount = Int(testSize / (4 * kiB))
             randomSegSize = segCount * MemoryLayout<UInt32>.size
-            let rawPtr = mmap(nil, randomSegSize, prot, flags, tag1, 0)
-            if rawPtr == MAP_FAILED || rawPtr == nil {
-                randomSegmentMemory = nil
-                randomSegSize = 0
-            } else {
+            if randomSegSize > 0 {
+                let rawPtr = mmap(nil, randomSegSize, prot, flags, tag1, 0)
+                if rawPtr == MAP_FAILED || rawPtr == nil {
+                    randomSegSize = 0
+                    return ENOMEM
+                }
                 let rs = rawPtr!.assumingMemoryBound(to: UInt32.self)
                 randomSegmentMemory = rs
-                mlock(rs, randomSegSize)
+                if mlock(rs, randomSegSize) != 0 {
+                    let e = errno
+                    unwire()
+                    return e == 0 ? ENOMEM : e
+                }
                 for i in 0..<segCount { rs[i] = UInt32(i) }
                 shuffleOffsets(rs, count: segCount)
             }
@@ -297,11 +401,17 @@ private enum DiskBenchmarkRunner {
 
         let wiredRawPtr = mmap(nil, Int(wiredSize), prot, flags, tag2, 0)
         if wiredRawPtr == MAP_FAILED || wiredRawPtr == nil {
-            wiredMemory = nil
-        } else {
-            wiredMemory = wiredRawPtr
-            mlock(wiredRawPtr!, Int(wiredSize))
+            unwire()
+            return ENOMEM
         }
+        wiredMemory = wiredRawPtr
+        if mlock(wiredRawPtr!, Int(wiredSize)) != 0 {
+            let e = errno
+            unwire()
+            return e == 0 ? ENOMEM : e
+        }
+
+        return 0
     }
 
     static func unwire() {
@@ -310,7 +420,7 @@ private enum DiskBenchmarkRunner {
             munmap(w, Int(wiredSize))
             wiredMemory = nil
         }
-        if let rs = randomSegmentMemory, rs != UnsafeMutablePointer<UInt32>(bitPattern: -1) {
+        if let rs = randomSegmentMemory, randomSegSize > 0 {
             munlock(rs, randomSegSize)
             munmap(rs, randomSegSize)
             randomSegmentMemory = nil
@@ -328,14 +438,14 @@ private enum DiskBenchmarkRunner {
     }
 
     static func shuffleRandomOffsets() {
-        guard let rs = randomSegmentMemory, rs != UnsafeMutablePointer<UInt32>(bitPattern: -1) else { return }
+        guard let rs = randomSegmentMemory, randomSegSize > 0 else { return }
         let count = randomSegSize / MemoryLayout<UInt32>.size
         shuffleOffsets(rs, count: count)
     }
 
     // MARK: - Prepare (open file, same as ObjC prepare)
 
-    static func prepare(path: String, testSize: UInt64, isRead: Bool, fillRandom: Bool) -> Int32 {
+    static func prepare(path: String, testSize: UInt64, isRead: Bool, fillRandom: Bool) -> DiskPrepareOutcome {
         unlink(path)
 
         fillWired(random: fillRandom)
@@ -348,29 +458,46 @@ private enum DiskBenchmarkRunner {
 
         if isRead {
             let writeFd = open(path, O_CREAT | O_EXCL | O_RDWR, S_IRUSR | S_IWUSR)
-            guard writeFd >= 0 else { return -1 }
+            guard writeFd >= 0 else { return DiskPrepareOutcome(fd: -1, error: errno) }
             _ = fcntl(writeFd, F_PREALLOCATE, &fst)
             _ = fcntl(writeFd, F_NOCACHE, 1)
 
+            var writeError: Int32 = 0
             if let w = wiredMemory, w != MAP_FAILED {
                 let segments = Int(testSize / wiredSize)
                 for s in 0..<segments {
-                    pwrite(writeFd, w, Int(wiredSize), off_t(s) * off_t(wiredSize))
+                    let written = pwrite(writeFd, w, Int(wiredSize), off_t(s) * off_t(wiredSize))
+                    if written != ssize_t(wiredSize) {
+                        writeError = written == -1 ? errno : EIO
+                        break
+                    }
                 }
+            } else {
+                writeError = ENOMEM
             }
             close(writeFd)
 
+            if writeError != 0 {
+                unlink(path)
+                return DiskPrepareOutcome(fd: -1, error: writeError)
+            }
+
             let readFd = open(path, O_RDONLY)
-            guard readFd >= 0 else { return -1 }
+            guard readFd >= 0 else {
+                let e = errno
+                unlink(path)
+                return DiskPrepareOutcome(fd: -1, error: e)
+            }
             _ = fcntl(readFd, F_RDAHEAD, 0)
             _ = fcntl(readFd, F_NOCACHE, 1)
-            return readFd
+            return DiskPrepareOutcome(fd: readFd, error: 0)
         } else {
             let fd = open(path, O_CREAT | O_EXCL | O_RDWR, S_IRUSR | S_IWUSR)
-            guard fd >= 0 else { return -1 }
+            guard fd >= 0 else { return DiskPrepareOutcome(fd: -1, error: errno) }
+            // F_PREALLOCATE is best-effort; some file systems do not support it.
             _ = fcntl(fd, F_PREALLOCATE, &fst)
             _ = fcntl(fd, F_NOCACHE, 1)
-            return fd
+            return DiskPrepareOutcome(fd: fd, error: 0)
         }
     }
 
@@ -390,10 +517,16 @@ private enum DiskBenchmarkRunner {
 
     // MARK: - Test (run I/O benchmark with open fd, same as ObjC testWithQD)
 
-    static func test(fd: Int32, testSize: UInt64, blockSize: UInt64, qd: Int, isRead: Bool, isRandom: Bool, duration: Int, stopped: UnsafeMutablePointer<Bool>) -> (Float, Float) {
-        guard let wired = wiredMemory, wired != MAP_FAILED else { return (0, 0) }
+    static func test(fd: Int32, testSize: UInt64, blockSize: UInt64, qd: Int, isRead: Bool, isRandom: Bool, duration: Int, stopped: AtomicBool) -> DiskTestOutcome {
+        guard let wired = wiredMemory, wired != MAP_FAILED else {
+            return DiskTestOutcome(mbps: 0, iops: 0, error: ENOMEM)
+        }
 
         let segments = Int(testSize / blockSize)
+        guard segments > 0 else {
+            return DiskTestOutcome(mbps: 0, iops: 0, error: EINVAL)
+        }
+
         let atomicCounter = swift_atomic_counter_create()
         defer { swift_atomic_counter_destroy(atomicCounter) }
 
@@ -401,19 +534,16 @@ private enum DiskBenchmarkRunner {
         mach_timebase_info(&timeBaseInfo)
         let timebase = Double(timeBaseInfo.numer) / Double(timeBaseInfo.denom)
 
-        let timedOutPtr = UnsafeMutablePointer<Bool>.allocate(capacity: 1)
-        timedOutPtr.initialize(to: false)
-        defer { timedOutPtr.deallocate() }
-
-        let threadErrorPtr = UnsafeMutablePointer<Int32>.allocate(capacity: 1)
-        threadErrorPtr.initialize(to: 0)
-        defer { threadErrorPtr.deallocate() }
+        let timedOut = AtomicBool(false)
+        let threadError = AtomicInt(0)
 
         var timer: DispatchSourceTimer? = nil
         if duration > 0 {
             timer = DispatchSource.makeTimerSource(queue: .global())
             timer?.schedule(deadline: .now() + Double(duration))
-            timer?.setEventHandler { timedOutPtr.pointee = true }
+            timer?.setEventHandler {
+                timedOut.value = true
+            }
             timer?.resume()
         }
 
@@ -429,15 +559,20 @@ private enum DiskBenchmarkRunner {
                 blockSize: blockSize, atomicCounter: atomicCounter,
                 segments: segments, isRead: isRead,
                 isRandom: isRandom, randomSegments: randomSegmentMemory,
-                timedOut: timedOutPtr, stopped: stopped,
-                threadError: threadErrorPtr
+                timedOut: timedOut.ptr, stopped: stopped.ptr,
+                threadError: threadError.ptr
             ))
             threadInfoPtrs.append(infoPtr)
         }
 
+        var createError: Int32 = 0
         for infoPtr in threadInfoPtrs {
             var thread: pthread_t?
-            pthread_create(&thread, nil, diskTestThread, infoPtr)
+            let result = pthread_create(&thread, nil, diskTestThread, infoPtr)
+            if result != 0 {
+                createError = result
+                break
+            }
             threads.append(thread)
         }
 
@@ -448,31 +583,37 @@ private enum DiskBenchmarkRunner {
         for ptr in threadInfoPtrs { ptr.deallocate() }
 
         if !isRead {
-            fsync(fd)
+            _ = fsync(fd)
         }
 
         let end = mach_absolute_time()
         timer?.cancel()
 
-        if threadErrorPtr.pointee != 0 {
-            return (0, 0)
+        if createError != 0 {
+            return DiskTestOutcome(mbps: 0, iops: 0, error: createError)
+        }
+        if threadError.value != 0 {
+            return DiskTestOutcome(mbps: 0, iops: 0, error: threadError.value)
         }
 
         let elapsed = end - start
         let seconds = Double(elapsed) * timebase / 1_000_000_000.0
-        guard seconds > 0 else { return (0, 0) }
+        guard seconds > 0 else {
+            return DiskTestOutcome(mbps: 0, iops: 0, error: EIO)
+        }
 
         let actualSegCount = min(Int(swift_atomic_counter_get(atomicCounter)), segments)
         let testedSize = UInt64(actualSegCount) * blockSize
         let mbps = Float(Double(testedSize) / seconds / mbDivisor)
         let iops = Float(Double(actualSegCount) / seconds)
 
-        return (mbps, iops)
+        return DiskTestOutcome(mbps: mbps, iops: iops, error: 0)
     }
 
     // MARK: - Helpers
 
     private static func shuffleOffsets(_ offsets: UnsafeMutablePointer<UInt32>, count: Int) {
+        guard count > 1 else { return }
         for i in stride(from: count - 1, through: 1, by: -1) {
             let j = Int(arc4random_uniform(UInt32(i + 1)))
             let tmp = offsets[j]
@@ -481,6 +622,8 @@ private enum DiskBenchmarkRunner {
         }
     }
 }
+
+// MARK: - C bridges
 
 @_silgen_name("swift_atomic_counter_create")
 func swift_atomic_counter_create() -> OpaquePointer
@@ -494,6 +637,30 @@ func swift_atomic_counter_increment(_ ptr: OpaquePointer) -> Int
 @_silgen_name("swift_atomic_counter_get")
 func swift_atomic_counter_get(_ ptr: OpaquePointer) -> Int
 
+@_silgen_name("swift_atomic_bool_create")
+func swift_atomic_bool_create(_ value: Bool) -> OpaquePointer
+
+@_silgen_name("swift_atomic_bool_destroy")
+func swift_atomic_bool_destroy(_ ptr: OpaquePointer)
+
+@_silgen_name("swift_atomic_bool_set")
+func swift_atomic_bool_set(_ ptr: OpaquePointer, _ value: Bool)
+
+@_silgen_name("swift_atomic_bool_get")
+func swift_atomic_bool_get(_ ptr: OpaquePointer) -> Bool
+
+@_silgen_name("swift_atomic_int_create")
+func swift_atomic_int_create(_ value: Int32) -> OpaquePointer
+
+@_silgen_name("swift_atomic_int_destroy")
+func swift_atomic_int_destroy(_ ptr: OpaquePointer)
+
+@_silgen_name("swift_atomic_int_set_if_zero")
+func swift_atomic_int_set_if_zero(_ ptr: OpaquePointer, _ value: Int32)
+
+@_silgen_name("swift_atomic_int_get")
+func swift_atomic_int_get(_ ptr: OpaquePointer) -> Int32
+
 private struct DiskThreadInfo {
     var fd: Int32
     var wired: UnsafeMutableRawPointer
@@ -504,16 +671,20 @@ private struct DiskThreadInfo {
     var isRead: Bool
     var isRandom: Bool
     var randomSegments: UnsafeMutablePointer<UInt32>?
-    var timedOut: UnsafeMutablePointer<Bool>
-    var stopped: UnsafeMutablePointer<Bool>
-    var threadError: UnsafeMutablePointer<Int32>
+    var timedOut: OpaquePointer
+    var stopped: OpaquePointer
+    var threadError: OpaquePointer
 }
 
 private func diskTestThread(_ arg: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
     let infoPtr = arg.assumingMemoryBound(to: DiskThreadInfo.self)
     let info = infoPtr.pointee
 
-    while !info.stopped.pointee && !info.timedOut.pointee {
+    while true {
+        if swift_atomic_bool_get(info.stopped) || swift_atomic_bool_get(info.timedOut) {
+            break
+        }
+
         let s = Int(swift_atomic_counter_increment(info.atomicCounter))
         if s >= info.segments { break }
 
@@ -523,15 +694,16 @@ private func diskTestThread(_ arg: UnsafeMutableRawPointer) -> UnsafeMutableRawP
         }
 
         let fileOffset = off_t(offset * info.blockSize)
-        var ss: ssize_t
+        let ss: ssize_t
         if info.isRead {
             ss = pread(info.fd, info.wired, Int(info.blockSize), fileOffset)
         } else {
             ss = pwrite(info.fd, info.wired, Int(info.blockSize), fileOffset)
         }
 
-        if ss == -1 {
-            info.threadError.pointee = Int32(errno)
+        if ss < ssize_t(info.blockSize) {
+            let error: Int32 = ss == -1 ? errno : EIO
+            swift_atomic_int_set_if_zero(info.threadError, error)
             break
         }
     }

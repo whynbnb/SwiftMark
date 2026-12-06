@@ -92,7 +92,7 @@ struct DiskMarkView: View {
                 Picker("", selection: $volumeManager.selectedVolumeIndex) {
                     ForEach(volumeManager.volumes.indices, id: \.self) { i in
                         let v = volumeManager.volumes[i]
-                        Text("\(v.volumeName) — \(v.deviceModel)")
+                        Text("\(v.volumeName) — \(v.deviceModel)\(v.isReadOnly && !v.isBootVolume ? " (\(loc("Read-only")))" : "")")
                             .tag(i)
                     }
                 }
@@ -138,6 +138,28 @@ struct DiskMarkView: View {
                 }
                 .labelsHidden()
                 .frame(width: 72)
+                .disabled(engine.isRunning)
+            }
+
+            GridRow {
+                configLabel(loc("Interval"))
+                Picker("", selection: $interval) {
+                    ForEach([0, 1, 2, 3, 5, 10, 15, 30], id: \.self) {
+                        Text("\($0)s").tag($0)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 72)
+                .disabled(engine.isRunning)
+
+                configLabel(loc("Duration"))
+                Picker("", selection: $duration) {
+                    ForEach([0, 5, 10, 15, 30, 60], id: \.self) {
+                        Text($0 == 0 ? loc("Unlimited") : "\($0)s").tag($0)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 96)
                 .disabled(engine.isRunning)
             }
         }
@@ -220,10 +242,17 @@ struct DiskMarkView: View {
                     .scaleEffect(0.6)
                     .frame(width: 16, height: 16)
             }
-            Text(engine.progressMessage)
-                .font(.system(size: 10, weight: .regular, design: .monospaced))
-                .foregroundColor(.secondary)
-                .lineLimit(1)
+            if let error = engine.errorMessage {
+                Text(error)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundColor(.red)
+                    .lineLimit(2)
+            } else {
+                Text(engine.progressMessage)
+                    .font(.system(size: 10, weight: .regular, design: .monospaced))
+                    .foregroundColor(.secondary)
+                    .lineLimit(1)
+            }
             Spacer()
         }
         .padding(.horizontal, 16)

@@ -20,36 +20,53 @@ extension [Double] {
     }
 }
 
+// These formatters are only used from the main thread (view rendering).
+private enum Formatters {
+    static let mbps: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.minimumIntegerDigits = 1
+        formatter.minimumFractionDigits = 2
+        formatter.maximumFractionDigits = 2
+        formatter.usesGroupingSeparator = true
+        formatter.numberStyle = .decimal
+        return formatter
+    }()
+
+    static let iops: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.minimumIntegerDigits = 1
+        formatter.minimumFractionDigits = 1
+        formatter.maximumFractionDigits = 1
+        formatter.usesGroupingSeparator = true
+        formatter.numberStyle = .decimal
+        return formatter
+    }()
+
+    static let gbps: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.minimumFractionDigits = 2
+        formatter.maximumFractionDigits = 2
+        return formatter
+    }()
+}
+
 func formatMBps(_ value: Float) -> String {
-    let formatter = NumberFormatter()
-    formatter.locale = Locale(identifier: "en_US")
-    formatter.minimumIntegerDigits = 1
-    formatter.minimumFractionDigits = 2
-    formatter.maximumFractionDigits = 2
-    formatter.usesGroupingSeparator = true
-    formatter.numberStyle = .decimal
-    return "\(formatter.string(from: NSNumber(value: value)) ?? "0.00") MB/s"
+    let string = Formatters.mbps.string(from: NSNumber(value: value)) ?? "0.00"
+    return "\(string) MB/s"
 }
 
 func formatIOPS(_ value: Float, blockSize: UInt64) -> String {
-    let formatter = NumberFormatter()
-    formatter.locale = Locale(identifier: "en_US")
-    formatter.minimumIntegerDigits = 1
-    formatter.minimumFractionDigits = 1
-    formatter.maximumFractionDigits = 1
-    formatter.usesGroupingSeparator = true
-    formatter.numberStyle = .decimal
-    let iopsStr = formatter.string(from: NSNumber(value: value)) ?? "0.0"
+    let iopsStr = Formatters.iops.string(from: NSNumber(value: value)) ?? "0.0"
     return "\(iopsStr) IOPS @ \(humanReadableBlockSize(blockSize))"
 }
 
 func formatGBps(_ value: Float) -> String {
     let v = min(max(value, 0.0), 9999.99)
-    let formatter = NumberFormatter()
-    formatter.locale = Locale(identifier: "en_US")
-    formatter.minimumFractionDigits = 2
-    formatter.maximumFractionDigits = 2
-    return "\(formatter.string(from: NSNumber(value: v)) ?? "0.00") GB/s"
+    let string = Formatters.gbps.string(from: NSNumber(value: v)) ?? "0.00"
+    return "\(string) GB/s"
 }
 
 func humanReadableBlockSize(_ blocksize: UInt64) -> String {

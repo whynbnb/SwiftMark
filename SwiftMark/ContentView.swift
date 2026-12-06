@@ -20,6 +20,7 @@ struct ContentView: View {
                 .opacity(selectedTab == 1 ? 1 : 0)
                 .allowsHitTesting(selectedTab == 1)
         }
+        .frame(minWidth: 720, minHeight: 560)
         .background(Color(nsColor: .windowBackgroundColor))
         .toolbar {
             toolbarTabPicker
