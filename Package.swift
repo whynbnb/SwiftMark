@@ -13,7 +13,7 @@ let package = Package(
             name: "SwiftMark",
             dependencies: ["CMemmark"],
             path: "SwiftMark",
-            exclude: ["Info.plist"],
+            exclude: ["Info.plist", "Resources"],
             swiftSettings: [
                 .swiftLanguageMode(.v6),
             ],

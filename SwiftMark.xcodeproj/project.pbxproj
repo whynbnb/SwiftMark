@@ -30,6 +30,7 @@
 		D2028F54E3F529F4EBC282B3 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 59D814B0FB65C3E62890D505 /* IOKit.framework */; };
 		D27B9647C8728D0BE6486367 /* SwiftMarkApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9589C06AB8DDF3552B2AE2BE /* SwiftMarkApp.swift */; };
 		E8CD2C09A2FF3F4D82F37271 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8AFE958F496437995B1E1A1 /* ContentView.swift */; };
+		EBED6CB823562537E5538F67 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2854E87A3B0A10C6BB74FFEC /* Assets.xcassets */; };
 		F4CC33CB2E2E82BB10998D59 /* VolumeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCF062BA637A5252BBE407ED /* VolumeManager.swift */; };
 		F8A34C5895C00DEFB5D744D6 /* meminfo.c in Sources */ = {isa = PBXBuildFile; fileRef = 7216CB22F2CEAD9A6CED1CAB /* meminfo.c */; };
 /* End PBXBuildFile section */
@@ -63,6 +64,7 @@
 		0203DF4D82778D5E5973D510 /* memmark_read_write.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = memmark_read_write.c; sourceTree = "<group>"; };
 		226D3FC3D7ECFF5A1A95B789 /* MemoryMarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryMarkView.swift; sourceTree = "<group>"; };
 		23F523800AAA20AFAF8E2A6D /* swift_atomic.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = swift_atomic.c; sourceTree = "<group>"; };
+		2854E87A3B0A10C6BB74FFEC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2FF25DFBAF1FCFD427B7203A /* libCMemmark.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libCMemmark.a; sourceTree = BUILT_PRODUCTS_DIR; };
 		4EB932BBDAF2190398FF1EE2 /* BenchmarkButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BenchmarkButton.swift; sourceTree = "<group>"; };
 		54BE433B6C64341E45B66DB1 /* Formatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Formatting.swift; sourceTree = "<group>"; };
@@ -194,6 +196,7 @@
 				B71DDD30CF8A0D04A0F880DD /* Components */,
 				347490541EEA7B07F031C957 /* Engines */,
 				05F34EEA5667107A7DF2B841 /* Helpers */,
+				FCD97D6D076643B4E4B90A81 /* Resources */,
 				C7262A1D7C961F07C843C454 /* Views */,
 			);
 			path = SwiftMark;
@@ -206,6 +209,14 @@
 				59D814B0FB65C3E62890D505 /* IOKit.framework */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		FCD97D6D076643B4E4B90A81 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				2854E87A3B0A10C6BB74FFEC /* Assets.xcassets */,
+			);
+			path = Resources;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -234,6 +245,7 @@
 			buildConfigurationList = 38533CBA4CCFB4E273BB3FA5 /* Build configuration list for PBXNativeTarget "SwiftMark" */;
 			buildPhases = (
 				66A89D16DC895A57E11ED33C /* Sources */,
+				77BDB6E5C7C1BEF16DF2BA3D /* Resources */,
 				126B99CE74C443D0811BFFD0 /* Frameworks */,
 			);
 			buildRules = (
@@ -278,6 +290,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		77BDB6E5C7C1BEF16DF2BA3D /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EBED6CB823562537E5538F67 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		66A89D16DC895A57E11ED33C /* Sources */ = {
@@ -352,6 +375,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				INFOPLIST_FILE = SwiftMark/Info.plist;
+				INFOPLIST_KEY_CFBundleIconName = AppIcon;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -397,6 +421,7 @@
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				INFOPLIST_FILE = SwiftMark/Info.plist;
+				INFOPLIST_KEY_CFBundleIconName = AppIcon;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSHumanReadableCopyright = "";
 				LD_RUNPATH_SEARCH_PATHS = (

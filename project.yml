@@ -28,6 +28,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.swiftmark.SwiftMark
         PRODUCT_NAME: SwiftMark
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleIconName: AppIcon
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.utilities
         INFOPLIST_KEY_NSHumanReadableCopyright: ""
         ENABLE_HARDENED_RUNTIME: "NO"
@@ -41,6 +43,7 @@ targets:
       path: SwiftMark/Info.plist
       properties:
         CFBundleDisplayName: SwiftMark
+        CFBundleIconName: AppIcon
         LSMinimumSystemVersion: "15.0"
         NSHighResolutionCapable: true
         LSApplicationCategoryType: public.app-category.utilities
