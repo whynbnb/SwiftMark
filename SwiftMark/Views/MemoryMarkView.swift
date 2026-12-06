@@ -13,6 +13,7 @@ struct MemoryMarkView: View {
     @AppStorage("MMInterval") private var interval = 0
     @AppStorage("MMOperationType") private var operationTypeRaw = "temporal"
     @AppStorage("MMTarget") private var targetRaw = MemoryTarget.main.rawValue
+    @AppStorage("MMLatencyLayout") private var latencyLayoutRaw = LatencyLayout.random.rawValue
 
     private var operationType: MemOperationType {
         MemOperationType(rawValue: operationTypeRaw) ?? .temporal
@@ -20,6 +21,10 @@ struct MemoryMarkView: View {
 
     private var target: MemoryTarget {
         MemoryTarget(rawValue: targetRaw) ?? .main
+    }
+
+    private var latencyLayout: LatencyLayout {
+        LatencyLayout(rawValue: latencyLayoutRaw) ?? .random
     }
 
     private var targetSizeBytes: Int? {
@@ -87,6 +92,9 @@ struct MemoryMarkView: View {
                 randomThread = min(randomThread, maxThreads)
             }
             engine.resetResults()
+        }
+        .onChange(of: latencyLayoutRaw) { _, _ in
+            engine.resetLatencyResults()
         }
     }
 
@@ -241,9 +249,21 @@ struct MemoryMarkView: View {
 
     private var latencySection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(loc("Latency (pointer chase)"))
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundColor(.secondary)
+            HStack(spacing: 8) {
+                Text(loc("Latency (pointer chase)"))
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundColor(.secondary)
+                Spacer(minLength: 0)
+                Picker("", selection: $latencyLayoutRaw) {
+                    ForEach(LatencyLayout.allCases) { layout in
+                        Text(layout.title(loc)).tag(layout.rawValue)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 160)
+                .disabled(engine.isRunning)
+            }
 
             ForEach(Self.latencyTargets, id: \.self) { target in
                 HStack(spacing: 8) {
@@ -366,7 +386,7 @@ struct MemoryMarkView: View {
             engine.stop()
             return
         }
-        engine.startLatency()
+        engine.startLatency(layout: latencyLayout)
     }
 
     private func startTest(_ kind: TestKind) {

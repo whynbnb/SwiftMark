@@ -294,7 +294,7 @@ final class MemoryBenchCore: @unchecked Sendable {
     // MARK: Latency
 
     /// Builds a single-cycle pointer chain with one node per 64-byte line.
-    func prepareLatency(_ size: Int) -> Int32 {
+    func prepareLatency(_ size: Int, layout: LatencyLayout) -> Int32 {
         guard size >= 4096, size % 64 == 0 else {
             return EINVAL
         }
@@ -322,21 +322,61 @@ final class MemoryBenchCore: @unchecked Sendable {
             wired.advanced(by: i * 64).storeBytes(of: UInt64(i * 64), as: UInt64.self)
         }
 
-        // Sattolo's algorithm: a uniformly random single cycle, so following
-        // the pointers visits every node exactly once before returning.
-        if count > 1 {
-            for i in stride(from: count - 1, through: 1, by: -1) {
-                let j = Int(arc4random_uniform(UInt32(i)))
-                let pi = wired.advanced(by: i * 64)
-                let pj = wired.advanced(by: j * 64)
-                let vi = pi.load(as: UInt64.self)
-                let vj = pj.load(as: UInt64.self)
-                pi.storeBytes(of: vj, as: UInt64.self)
-                pj.storeBytes(of: vi, as: UInt64.self)
+        switch layout {
+        case .random:
+            // One uniformly random cycle over every node.
+            makeRandomCycle(wired, start: 0, end: count)
+        case .pageLocal:
+            // One cycle per page, then link the pages in a random order. 255
+            // of every 256 hops stay in the same 16 KiB page, so the chain
+            // keeps that page's TLB entry hot, while the random page order
+            // defeats the sequential prefetcher.
+            let pageNodes = max(1, Int(getpagesize()) / 64)
+            var start = 0
+            while start < count {
+                let end = min(start + pageNodes, count)
+                makeRandomCycle(wired, start: start, end: end)
+                start = end
+            }
+
+            let pageCount = (count + pageNodes - 1) / pageNodes
+            if pageCount > 1 {
+                var pageCycle = Array(0..<pageCount)
+                for i in stride(from: pageCount - 1, through: 1, by: -1) {
+                    let j = Int(arc4random_uniform(UInt32(i)))
+                    pageCycle.swapAt(i, j)
+                }
+                for page in 0..<pageCount {
+                    let pageStart = page * pageNodes
+                    let pageEnd = min(pageStart + pageNodes, count)
+                    let nextStart = pageCycle[page] * pageNodes
+                    wired.advanced(by: (pageEnd - 1) * 64)
+                        .storeBytes(of: UInt64(nextStart * 64), as: UInt64.self)
+                }
             }
         }
 
         return 0
+    }
+
+    /// Sattolo's algorithm over `[start, end)`: a uniformly random single cycle
+    /// through those nodes, so following the pointers visits every node once.
+    private func makeRandomCycle(
+        _ base: UnsafeMutableRawPointer,
+        start: Int,
+        end: Int
+    ) {
+        let n = end - start
+        guard n > 1 else { return }
+        for i in stride(from: n - 1, through: 1, by: -1) {
+            let j = Int(arc4random_uniform(UInt32(i)))
+            let pi = base.advanced(by: (start + i) * 64)
+            let pj = base.advanced(by: (start + j) * 64)
+            let vi = pi.load(as: UInt64.self)
+            let vj = pj.load(as: UInt64.self)
+            pi.storeBytes(of: vj, as: UInt64.self)
+            pj.storeBytes(of: vi, as: UInt64.self)
+        }
     }
 
     /// Returns the dependent-load latency in nanoseconds.

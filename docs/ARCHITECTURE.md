@@ -84,6 +84,11 @@ the measurement:
   is a small assembly kernel so debug builds do not add loop overhead, and the
   measuring thread requests `QOS_CLASS_USER_INTERACTIVE` so the cache targets
   stay on a performance core.
+- The chain layout can be `Random` (one cycle over the whole working set) or
+  `Page-local`. The page-local layout builds one cycle per page and links the
+  pages in a random order, so 255 of every 256 hops stay in the same page but
+  the next page is still unpredictable. Comparing the two separates cache
+  latency from TLB-walk overhead without letting the prefetcher stream ahead.
 - Worker threads are created before timing starts and wait on an atomic gate.
   The clock runs from gate release until the last worker signals completion via
   a condition variable, so thread creation and `pthread_join` are excluded.

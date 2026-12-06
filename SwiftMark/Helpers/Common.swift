@@ -30,6 +30,26 @@ enum MemOperationType: String, CaseIterable {
     }
 }
 
+/// Pointer-chain layout for the latency test. A fully random chain crosses
+/// page boundaries on nearly every hop, so the measured time includes TLB
+/// misses. The page-local layout keeps each page's nodes in one cycle and then
+/// jumps to the next page, keeping the current page's TLB entry hot.
+enum LatencyLayout: String, CaseIterable, Identifiable {
+    case random
+    case pageLocal
+
+    var id: String { rawValue }
+
+    func title(_ loc: Localizer) -> String {
+        switch self {
+        case .random:
+            return loc("Random")
+        case .pageLocal:
+            return loc("Page-local")
+        }
+    }
+}
+
 enum MemoryTarget: String, CaseIterable, Identifiable, Hashable {
     case main
     case l1

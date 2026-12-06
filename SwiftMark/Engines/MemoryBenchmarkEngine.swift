@@ -80,7 +80,12 @@ class MemoryBenchmarkEngine: ObservableObject {
         results.removeAll()
     }
 
-    func startLatency() {
+    func resetLatencyResults() {
+        guard !isRunning else { return }
+        latencyResults.removeAll()
+    }
+
+    func startLatency(layout: LatencyLayout = .random) {
         guard !isRunning else { return }
         isRunning = true
         isLatencyRun = true
@@ -90,7 +95,7 @@ class MemoryBenchmarkEngine: ObservableObject {
         latencyResults.removeAll()
 
         task = Task {
-            await runLatency()
+            await runLatency(layout: layout)
             await MainActor.run {
                 self.isRunning = false
                 self.isLatencyRun = false
@@ -101,7 +106,7 @@ class MemoryBenchmarkEngine: ObservableObject {
         }
     }
 
-    private func runLatency() async {
+    private func runLatency(layout: LatencyLayout) async {
         let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "measuring memory latency")
         defer { ProcessInfo.processInfo.endActivity(activity) }
 
@@ -121,7 +126,7 @@ class MemoryBenchmarkEngine: ObservableObject {
                 (continuation: CheckedContinuation<(Int32, Double), Never>) in
                 DispatchQueue.global(qos: .userInitiated).async {
                     _ = pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0)
-                    let prep = core.prepareLatency(size)
+                    let prep = core.prepareLatency(size, layout: layout)
                     if prep != 0 {
                         continuation.resume(returning: (prep, 0))
                         return

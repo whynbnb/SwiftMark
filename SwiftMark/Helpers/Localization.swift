@@ -127,6 +127,7 @@ enum L10n {
         "Rnd T": "随机线程",
         "Latency": "延迟",
         "Latency (pointer chase)": "延迟（指针追逐）",
+        "Page-local": "页内局部",
         "Target": "目标",
         "Main Memory": "主内存",
 
