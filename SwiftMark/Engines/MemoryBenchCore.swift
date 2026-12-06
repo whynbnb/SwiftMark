@@ -66,6 +66,9 @@ func memoryTimingFence()
 @_silgen_name("memmark_chase")
 func kernelChase(_ base: UnsafeRawPointer, _ hops: Int) -> UInt64
 
+@_silgen_name("memmark_xor")
+func kernelXor(_ src: UnsafeRawPointer, _ len: Int) -> UInt64
+
 @_silgen_name("tbread")
 func kernelTbread(
     _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
@@ -167,6 +170,8 @@ final class MemoryBenchCore: @unchecked Sendable {
     private static let maxPasses = 1_000_000
 
     private var calibratedPasses: [SampleKey: Int] = [:]
+    private var verifiedReadKeys: Set<SampleKey> = []
+    private var sourceChecksums: [Int: UInt64] = [:]
 
     private let kernels: Kernels
     private let timebase: Double
@@ -190,6 +195,8 @@ final class MemoryBenchCore: @unchecked Sendable {
     func prepare(_ size: Int) -> Int32 {
         latencyNodeCount = 0
         testSize = size
+        verifiedReadKeys.removeAll()
+        sourceChecksums.removeAll()
 
         let prot = PROT_READ | PROT_WRITE
         let flags = MAP_ANON | MAP_PRIVATE
@@ -419,14 +426,20 @@ final class MemoryBenchCore: @unchecked Sendable {
         )
 
         if let passes = calibratedPasses[key] {
-            return runSample(
-                sequential: sequential,
+            return verifyReadIfNeeded(
+                runSample(
+                    sequential: sequential,
+                    access: access,
+                    size: size,
+                    threadCount: threadCount,
+                    blockSize: blockSize,
+                    kind: kind,
+                    passes: passes,
+                    pattern: pattern
+                ),
+                key: key,
                 access: access,
                 size: size,
-                threadCount: threadCount,
-                blockSize: blockSize,
-                kind: kind,
-                passes: passes,
                 pattern: pattern
             )
         }
@@ -459,19 +472,72 @@ final class MemoryBenchCore: @unchecked Sendable {
         calibratedPasses[key] = passes
 
         if passes == probePasses {
-            return probe
+            return verifyReadIfNeeded(
+                probe,
+                key: key,
+                access: access,
+                size: size,
+                pattern: pattern
+            )
         }
 
-        return runSample(
-            sequential: sequential,
+        return verifyReadIfNeeded(
+            runSample(
+                sequential: sequential,
+                access: access,
+                size: size,
+                threadCount: threadCount,
+                blockSize: blockSize,
+                kind: kind,
+                passes: passes,
+                pattern: pattern
+            ),
+            key: key,
             access: access,
             size: size,
-            threadCount: threadCount,
-            blockSize: blockSize,
-            kind: kind,
-            passes: passes,
             pattern: pattern
         )
+    }
+
+    /// Verifies the first read sample for a configuration by XOR-folding the
+    /// buffer and comparing it with the data the setup wrote. Read kernels
+    /// should never modify the source, so a mismatch indicates a bug.
+    private func verifyReadIfNeeded(
+        _ sample: MemorySample,
+        key: SampleKey,
+        access: MemoryAccess,
+        size: Int,
+        pattern: MemoryValuePattern
+    ) -> MemorySample {
+        guard access == .read, sample.seconds > 0, sample.verified,
+              !verifiedReadKeys.contains(key), let wired else {
+            return sample
+        }
+        verifiedReadKeys.insert(key)
+        var result = sample
+        result.verified = verifyRead(wired: wired, size: size, pattern: pattern)
+        return result
+    }
+
+    private func verifyRead(
+        wired: UnsafeMutableRawPointer,
+        size: Int,
+        pattern: MemoryValuePattern
+    ) -> Bool {
+        let expected: UInt64
+        switch pattern {
+        case .zero:
+            expected = 0
+        case .random:
+            if let cached = sourceChecksums[size] {
+                expected = cached
+            } else {
+                guard let randomBytes else { return false }
+                expected = kernelXor(randomBytes, size)
+                sourceChecksums[size] = expected
+            }
+        }
+        return kernelXor(wired, size) == expected
     }
 
     private func runSample(

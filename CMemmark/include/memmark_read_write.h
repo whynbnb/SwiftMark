@@ -62,7 +62,10 @@ void *ntbpattern(void *dst, const void *src, size_t len);
 // wrapper for bzero with the memmove interface
 void *memzero(void *dst, const void *src, size_t len);
 
-#endif /* memmark_read_write_h */
+// XOR fold over the buffer, used to verify read samples
+uint64_t memmark_xor(const void *src, size_t len);
 
 // dependent pointer-chase latency (base points at 64-byte nodes)
 uint64_t memmark_chase(const void *base, size_t hops);
+
+#endif /* memmark_read_write_h */

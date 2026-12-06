@@ -712,6 +712,23 @@ void memmark_timing_fence(void)
 }
 
 //
+// XOR fold used to verify that a read sample left the source buffer intact.
+// The benchmark read kernels only load and discard data, so the expected value
+// is the checksum of whatever the setup wrote into the buffer. A mismatch
+// means the read path (or the setup) touched memory it should not have.
+//
+uint64_t memmark_xor(const void *src, size_t bs)
+{
+    const uint64_t *p = (const uint64_t *)src;
+    uint64_t acc = 0;
+    size_t n = bs / sizeof(uint64_t);
+    for (size_t i = 0; i < n; i++) {
+        acc ^= p[i];
+    }
+    return acc;
+}
+
+//
 // Pointer-chase latency kernel. Each 64-byte node stores the byte offset of
 // the next node; following the chain is one dependent load per hop. The asm
 // keeps the loop free of debug-build overhead and the dependency prevents the

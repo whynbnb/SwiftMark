@@ -101,6 +101,14 @@ the measurement:
   wraps with a mask (the test sizes and block sizes are powers of two), so the
   access order is the single-pass order repeated and no per-pass barrier is
   required.
+- Write samples are spot-checked after the timed interval: the first 8 bytes
+  of every 4 KiB page must match the broadcast pattern. The check is skipped
+  for zero patterns and for `memmove` / `rep` writes, which always store zeros.
+- Read samples are verified once per configuration by XOR-folding the buffer
+  (`memmark_xor`) and comparing the result with the checksum of the data the
+  setup wrote. Read kernels only load, so any mismatch means the read path (or
+  the setup) modified memory it should not have. The fold runs after the timed
+  interval and its result is not part of the measurement.
 - Work is dispatched to a background queue so the main thread and UI stay
   responsive.
 

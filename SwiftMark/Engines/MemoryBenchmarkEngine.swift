@@ -218,7 +218,9 @@ class MemoryBenchmarkEngine: ObservableObject {
                             }
                         }
                         if !sample.verified {
-                            errorMessage = L10n.t("Memory write verification failed.")
+                            errorMessage = isRead
+                                ? L10n.t("Memory read verification failed.")
+                                : L10n.t("Memory write verification failed.")
                             break
                         }
                         scoreArrays[op.rawValue]?.append(sample.gbps)
