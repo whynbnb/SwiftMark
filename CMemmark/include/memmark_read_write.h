@@ -16,6 +16,8 @@
 #define memmark_read_write_h
 
 #include <stdio.h>
+#include <stdint.h>
+#include <stddef.h>
 
 #ifdef __x86_64__
 //
@@ -61,3 +63,6 @@ void *ntbpattern(void *dst, const void *src, size_t len);
 void *memzero(void *dst, const void *src, size_t len);
 
 #endif /* memmark_read_write_h */
+
+// dependent pointer-chase latency (base points at 64-byte nodes)
+uint64_t memmark_chase(const void *base, size_t hops);

@@ -125,6 +125,8 @@ enum L10n {
         "Operation": "操作",
         "Seq T": "顺序线程",
         "Rnd T": "随机线程",
+        "Latency": "延迟",
+        "Latency (pointer chase)": "延迟（指针追逐）",
         "Target": "目标",
         "Main Memory": "主内存",
 

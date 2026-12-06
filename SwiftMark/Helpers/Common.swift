@@ -30,7 +30,7 @@ enum MemOperationType: String, CaseIterable {
     }
 }
 
-enum MemoryTarget: String, CaseIterable, Identifiable {
+enum MemoryTarget: String, CaseIterable, Identifiable, Hashable {
     case main
     case l1
     case l2
@@ -53,6 +53,17 @@ enum MemoryTarget: String, CaseIterable, Identifiable {
             return "L1 (\(Self.sizeLabel(SystemInfo.l1DataCacheSize)))"
         case .l2:
             return "L2 (\(Self.sizeLabel(SystemInfo.l2CacheSize)))"
+        }
+    }
+
+    /// Working set used by the pointer-chase latency test. The L2 target uses
+    /// half the cache so the chain, TLB entries and the rest of the process do
+    /// not evict each other.
+    var latencyBytes: Int {
+        switch self {
+        case .l1: return SystemInfo.l1DataCacheSize
+        case .l2: return max(64 * 1024, SystemInfo.l2CacheSize / 2)
+        case .main: return 256 * 1024 * 1024
         }
     }
 

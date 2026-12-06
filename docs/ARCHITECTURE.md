@@ -76,6 +76,14 @@ the measurement:
   size of target/8 — 16 KiB for the 128 KiB L1 and 2 MiB for the 16 MiB L2 —
   and cap the worker count at 8 so every thread still owns a block; random
   tests stay at 4 KiB.
+- The Latency action builds a single-cycle pointer chain with one node per
+  64-byte line (Sattolo's algorithm) and measures dependent-load latency for
+  L1, L2 and a 256 MiB main-memory target. The L2 target uses half of the
+  detected cache so the chain, its TLB entries and the rest of the process do
+  not evict each other; the label shows the actual working set. The chase loop
+  is a small assembly kernel so debug builds do not add loop overhead, and the
+  measuring thread requests `QOS_CLASS_USER_INTERACTIVE` so the cache targets
+  stay on a performance core.
 - Worker threads are created before timing starts and wait on an atomic gate.
   The clock runs from gate release until the last worker signals completion via
   a condition variable, so thread creation and `pthread_join` are excluded.

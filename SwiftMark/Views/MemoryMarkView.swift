@@ -72,6 +72,7 @@ struct MemoryMarkView: View {
                     configSection
                     buttonSection
                     resultSection
+                    latencySection
                 }
                 .padding(16)
             }
@@ -227,7 +228,62 @@ struct MemoryMarkView: View {
                     isRunning: engine.isRunning
                 ) { startTest(testKinds[i]) }
             }
+
+            BenchmarkButton(
+                title: loc("Latency"),
+                isActive: engine.isLatencyRun,
+                isRunning: engine.isRunning
+            ) { startLatency() }
         }
+    }
+
+    private static let latencyTargets: [MemoryTarget] = [.l1, .l2, .main]
+
+    private var latencySection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(loc("Latency (pointer chase)"))
+                .font(.system(size: 11, weight: .bold, design: .monospaced))
+                .foregroundColor(.secondary)
+
+            ForEach(Self.latencyTargets, id: \.self) { target in
+                HStack(spacing: 8) {
+                    Text(latencyTargetLabel(target))
+                        .font(.system(size: 11, weight: .regular, design: .monospaced))
+                        .foregroundColor(.secondary)
+                        .frame(width: 200, alignment: .leading)
+                    Text(latencyValue(target))
+                        .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+        .padding(12)
+        .background(
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.3), lineWidth: 0.5)
+        )
+    }
+
+    private func latencyTargetLabel(_ target: MemoryTarget) -> String {
+        switch target {
+        case .l1:
+            return "L1 (\(cacheSizeLabel(target.latencyBytes)))"
+        case .l2:
+            return "L2 (\(cacheSizeLabel(target.latencyBytes)))"
+        case .main:
+            return "\(loc("Main Memory")) (256 MiB)"
+        }
+    }
+
+    private func latencyValue(_ target: MemoryTarget) -> String {
+        guard let ns = engine.latencyResults[target], ns > 0 else {
+            return "---"
+        }
+        return String(format: "%.1f ns", ns)
     }
 
     private var resultSection: some View {
@@ -303,6 +359,14 @@ struct MemoryMarkView: View {
             .font(.system(size: 11, weight: .medium))
             .foregroundColor(.secondary)
             .gridColumnAlignment(.trailing)
+    }
+
+    private func startLatency() {
+        if engine.isRunning {
+            engine.stop()
+            return
+        }
+        engine.startLatency()
     }
 
     private func startTest(_ kind: TestKind) {

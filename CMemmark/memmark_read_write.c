@@ -710,3 +710,32 @@ void memmark_timing_fence(void)
     __sync_synchronize();
 #endif
 }
+
+//
+// Pointer-chase latency kernel. Each 64-byte node stores the byte offset of
+// the next node; following the chain is one dependent load per hop. The asm
+// keeps the loop free of debug-build overhead and the dependency prevents the
+// compiler from removing it.
+//
+uint64_t memmark_chase(const void *base, size_t hops)
+{
+    uint64_t offset = 0;
+    const void *p = base;
+    size_t n = hops;
+#if defined(__aarch64__)
+    __asm__ __volatile__(
+        "1:\n"
+        "ldr    %0, [%1, %0]\n"
+        "subs   %2, %2, #1\n"
+        "b.ne   1b\n"
+        : "+r"(offset), "+r"(p), "+r"(n)
+        :
+        : "cc", "memory"
+    );
+#else
+    for (size_t i = 0; i < n; i++) {
+        offset = *(const uint64_t *)((const char *)p + offset);
+    }
+#endif
+    return offset;
+}

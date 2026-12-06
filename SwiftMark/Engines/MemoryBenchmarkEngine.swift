@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 struct MemTestResult {
@@ -15,6 +16,8 @@ class MemoryBenchmarkEngine: ObservableObject {
     @Published var progressPercent = 0
     @Published var errorMessage: String?
     @Published var results: [String: MemTestResult] = [:]
+    @Published var latencyResults: [MemoryTarget: Double] = [:]
+    @Published private(set) var isLatencyRun = false
 
     private var stopped = false
     private var task: Task<Void, Never>?
@@ -75,6 +78,68 @@ class MemoryBenchmarkEngine: ObservableObject {
     func resetResults() {
         guard !isRunning else { return }
         results.removeAll()
+    }
+
+    func startLatency() {
+        guard !isRunning else { return }
+        isRunning = true
+        isLatencyRun = true
+        stopped = false
+        errorMessage = nil
+        progressMessage = ""
+        latencyResults.removeAll()
+
+        task = Task {
+            await runLatency()
+            await MainActor.run {
+                self.isRunning = false
+                self.isLatencyRun = false
+                if self.errorMessage == nil {
+                    self.progressMessage = L10n.t("Done")
+                }
+            }
+        }
+    }
+
+    private func runLatency() async {
+        let activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "measuring memory latency")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
+
+        let core = self.core
+        let loc = Localizer(code: L10n.languageCode)
+        let targets: [(MemoryTarget, Int)] = [.l1, .l2, .main].map {
+            ($0, $0.latencyBytes)
+        }
+
+        for (target, size) in targets {
+            guard !stopped, errorMessage == nil else { break }
+            progressMessage = "\(L10n.t("Latency")): \(target.title(loc))"
+
+            // Build the chain and chase it on the same performance thread so
+            // the L2 target stays in that core's cache.
+            let outcome: (error: Int32, ns: Double) = await withCheckedContinuation {
+                (continuation: CheckedContinuation<(Int32, Double), Never>) in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    _ = pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0)
+                    let prep = core.prepareLatency(size)
+                    if prep != 0 {
+                        continuation.resume(returning: (prep, 0))
+                        return
+                    }
+                    let ns = core.measureLatency()
+                    _ = core.cleanup()
+                    continuation.resume(returning: (0, ns))
+                }
+            }
+
+            if outcome.error != 0 {
+                errorMessage = String(format: L10n.t("Memory prepare failed (error %d)."), outcome.error)
+                break
+            }
+            if !stopped, errorMessage == nil {
+                latencyResults[target] = outcome.ns
+            }
+        }
     }
 
     private func runBenchmark(cfg: Config) async {

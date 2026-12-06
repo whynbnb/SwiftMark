@@ -63,6 +63,9 @@ func kernelMemzero(
 @_silgen_name("memmark_timing_fence")
 func memoryTimingFence()
 
+@_silgen_name("memmark_chase")
+func kernelChase(_ base: UnsafeRawPointer, _ hops: Int) -> UInt64
+
 @_silgen_name("tbread")
 func kernelTbread(
     _ dst: UnsafeMutableRawPointer?, _ src: UnsafeRawPointer?, _ len: Int
@@ -157,6 +160,7 @@ final class MemoryBenchCore: @unchecked Sendable {
     private var randomOffsetSize = 0
     private var randomBytes: UnsafeMutableRawPointer?
     private var testSize = 0
+    private var latencyNodeCount = 0
 
     private static let targetSampleSeconds = 0.12
     private static let minCalibrationBytes = 1024 * 1024 * 1024
@@ -184,6 +188,7 @@ final class MemoryBenchCore: @unchecked Sendable {
     // MARK: Prepare / cleanup
 
     func prepare(_ size: Int) -> Int32 {
+        latencyNodeCount = 0
         testSize = size
 
         let prot = PROT_READ | PROT_WRITE
@@ -275,7 +280,88 @@ final class MemoryBenchCore: @unchecked Sendable {
             randomOffsetSize = 0
         }
 
+        latencyNodeCount = 0
         return r
+    }
+
+    // MARK: Latency
+
+    /// Builds a single-cycle pointer chain with one node per 64-byte line.
+    func prepareLatency(_ size: Int) -> Int32 {
+        guard size >= 4096, size % 64 == 0 else {
+            return EINVAL
+        }
+        _ = cleanup()
+        testSize = size
+
+        let prot = PROT_READ | PROT_WRITE
+        let flags = MAP_ANON | MAP_PRIVATE
+        let tag = Int32(VM_MEMORY_APPLICATION_SPECIFIC_1) << 24
+
+        let w = mmap(nil, size, prot, flags, tag, 0)
+        guard let wired = w, wired != MAP_FAILED else {
+            return errno
+        }
+        self.wired = wired
+
+        let r = mlock(wired, size)
+        if r != 0 {
+            return r
+        }
+
+        let count = size / 64
+        latencyNodeCount = count
+        for i in 0..<count {
+            wired.advanced(by: i * 64).storeBytes(of: UInt64(i * 64), as: UInt64.self)
+        }
+
+        // Sattolo's algorithm: a uniformly random single cycle, so following
+        // the pointers visits every node exactly once before returning.
+        if count > 1 {
+            for i in stride(from: count - 1, through: 1, by: -1) {
+                let j = Int(arc4random_uniform(UInt32(i)))
+                let pi = wired.advanced(by: i * 64)
+                let pj = wired.advanced(by: j * 64)
+                let vi = pi.load(as: UInt64.self)
+                let vj = pj.load(as: UInt64.self)
+                pi.storeBytes(of: vj, as: UInt64.self)
+                pj.storeBytes(of: vi, as: UInt64.self)
+            }
+        }
+
+        return 0
+    }
+
+    /// Returns the dependent-load latency in nanoseconds.
+    func measureLatency(targetSeconds: Double = 0.1) -> Double {
+        guard let wired, latencyNodeCount > 1 else {
+            return 0
+        }
+
+        // Keep the single-threaded chase on a performance core; otherwise the
+        // L2 target can be larger than the efficiency core's cache.
+        _ = pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0)
+
+        let probeHops = 1_000_000
+        var start = mach_absolute_time()
+        _ = kernelChase(wired, probeHops)
+        var end = mach_absolute_time()
+        var seconds = Double(end - start) * timebase / 1_000_000_000.0
+        guard seconds > 0 else {
+            return 0
+        }
+
+        let estimated = targetSeconds * Double(probeHops) / seconds
+        let hops = min(1_000_000_000, max(probeHops, Int(estimated)))
+
+        start = mach_absolute_time()
+        _ = kernelChase(wired, hops)
+        end = mach_absolute_time()
+        seconds = Double(end - start) * timebase / 1_000_000_000.0
+        guard seconds > 0 else {
+            return 0
+        }
+        return seconds * 1_000_000_000.0 / Double(hops)
     }
 
     // MARK: Measurement
