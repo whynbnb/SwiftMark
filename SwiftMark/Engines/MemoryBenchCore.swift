@@ -41,6 +41,7 @@ struct MemorySample {
     var gbps: Float
     var seconds: Double
     var passes: Int
+    var verified: Bool = true
 }
 
 // MM_MAX_THREADS * MM_MAX_BLOCK_SIZE from memmark_core.h
@@ -338,7 +339,8 @@ final class MemoryBenchCore: @unchecked Sendable {
                 threadCount: threadCount,
                 blockSize: blockSize,
                 kind: kind,
-                passes: passes
+                passes: passes,
+                pattern: pattern
             )
         }
 
@@ -349,9 +351,13 @@ final class MemoryBenchCore: @unchecked Sendable {
             threadCount: threadCount,
             blockSize: blockSize,
             kind: kind,
-            passes: 1
+            passes: 1,
+            pattern: pattern
         )
         guard probe.seconds > 0 else {
+            return probe
+        }
+        guard probe.verified else {
             return probe
         }
 
@@ -372,7 +378,8 @@ final class MemoryBenchCore: @unchecked Sendable {
             threadCount: threadCount,
             blockSize: blockSize,
             kind: kind,
-            passes: passes
+            passes: passes,
+            pattern: pattern
         )
     }
 
@@ -383,7 +390,8 @@ final class MemoryBenchCore: @unchecked Sendable {
         threadCount: Int,
         blockSize: Int,
         kind: MemoryKind,
-        passes: Int
+        passes: Int,
+        pattern: MemoryValuePattern
     ) -> MemorySample {
         guard let wired, let buf else {
             return MemorySample(gbps: 0, seconds: 0, passes: passes)
@@ -496,11 +504,37 @@ final class MemoryBenchCore: @unchecked Sendable {
         guard seconds > 0 else {
             return MemorySample(gbps: 0, seconds: 0, passes: passes)
         }
+
+        var verified = true
+        if !isRead, (kind == .temporal || kind == .nonTemporal), pattern == .random {
+            verified = verifyWrite(wired: wired, patternSource: buf, size: size)
+        }
+
         return MemorySample(
             gbps: Float(Double(size * passes) / seconds / 1_000_000_000.0),
             seconds: seconds,
-            passes: passes
+            passes: passes,
+            verified: verified
         )
+    }
+
+    /// Spot-checks the first 8 bytes of every 4 KiB page against the pattern
+    /// written by the temporal / non-temporal kernels. This runs after the
+    /// timed interval and is only meaningful for a non-zero pattern.
+    private func verifyWrite(
+        wired: UnsafeMutableRawPointer,
+        patternSource: UnsafeMutableRawPointer,
+        size: Int
+    ) -> Bool {
+        let expected = patternSource.load(fromByteOffset: 0, as: UInt64.self)
+        var offset = 0
+        while offset + MemoryLayout<UInt64>.size <= size {
+            if wired.load(fromByteOffset: offset, as: UInt64.self) != expected {
+                return false
+            }
+            offset += 4096
+        }
+        return true
     }
 
     // MARK: Kernels
@@ -645,7 +679,7 @@ private func sequentialWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMuta
 
     let perThread = context.limit / context.threadCount
     let total = perThread * context.passes
-    let src = context.buf.advanced(by: context.blockSize * context.threadIndex)
+    let src = context.buf
     for _ in 0..<total {
         let raw = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
         let bi = context.wrapMask != 0 ? (raw & context.wrapMask) : (raw % context.limit)
@@ -683,7 +717,7 @@ private func randomWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableR
 
     let perThread = context.limit / context.threadCount
     let total = perThread * context.passes
-    let src = context.buf.advanced(by: context.blockSize * context.threadIndex)
+    let src = context.buf
     if let offsets = context.offsets {
         for _ in 0..<total {
             let raw = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue

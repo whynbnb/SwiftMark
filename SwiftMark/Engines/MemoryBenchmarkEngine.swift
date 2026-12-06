@@ -142,6 +142,10 @@ class MemoryBenchmarkEngine: ObservableObject {
                                 continuation.resume(returning: r)
                             }
                         }
+                        if !sample.verified {
+                            errorMessage = L10n.t("Memory write verification failed.")
+                            break
+                        }
                         scoreArrays[op.rawValue]?.append(sample.gbps)
                         timeArrays[op.rawValue]?.append(sample.seconds)
                         passArrays[op.rawValue]?.append(sample.passes)
