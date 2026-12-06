@@ -753,26 +753,30 @@ final class MemoryBenchCore: @unchecked Sendable {
 
     private static func resolveKernels() -> Kernels {
 #if arch(x86_64)
-        var temporalRead = kernelTbread
-        var temporalWrite = kernelTbzero
-        var nonTemporalRead = kernelNtbread
-        var nonTemporalWrite = kernelNtbzero
-
-        if sysctlInt32("hw.optional.sse4_1") != 0 {
-            nonTemporalRead = kernelNtbreadSse41
-            nonTemporalWrite = kernelNtbzeroSse41
-        }
+        // A Swift function can only be converted to a C function pointer when
+        // it is referenced directly, so return a whole Kernels value for each
+        // instruction-set level instead of assigning through variables.
         if sysctlInt32("hw.optional.avx2_0") != 0 {
-            temporalRead = kernelTbreadAvx2
-            nonTemporalRead = kernelNtbreadAvx2
-            temporalWrite = kernelTbzeroAvx2
-            nonTemporalWrite = kernelNtbzeroAvx2
+            return Kernels(
+                temporalRead: kernelTbreadAvx2,
+                temporalWrite: kernelTbzeroAvx2,
+                nonTemporalRead: kernelNtbreadAvx2,
+                nonTemporalWrite: kernelNtbzeroAvx2
+            )
+        }
+        if sysctlInt32("hw.optional.sse4_1") != 0 {
+            return Kernels(
+                temporalRead: kernelTbread,
+                temporalWrite: kernelTbzero,
+                nonTemporalRead: kernelNtbreadSse41,
+                nonTemporalWrite: kernelNtbzeroSse41
+            )
         }
         return Kernels(
-            temporalRead: temporalRead,
-            temporalWrite: temporalWrite,
-            nonTemporalRead: nonTemporalRead,
-            nonTemporalWrite: nonTemporalWrite
+            temporalRead: kernelTbread,
+            temporalWrite: kernelTbzero,
+            nonTemporalRead: kernelNtbread,
+            nonTemporalWrite: kernelNtbzero
         )
 #else
         return Kernels(
