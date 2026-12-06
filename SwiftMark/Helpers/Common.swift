@@ -87,6 +87,18 @@ enum MemoryTarget: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// Worker count used when the thread picker is set to Auto. Cache targets
+    /// stay on the performance-core cluster whose caches were detected; main
+    /// memory uses up to eight workers.
+    var autoThreadCount: Int {
+        switch self {
+        case .main:
+            return max(1, min(8, Int(SystemInfo.logicalCPU)))
+        case .l1, .l2:
+            return max(1, min(8, SystemInfo.performanceCoreCount))
+        }
+    }
+
     var sequentialBlockSize: Int? {
         guard let bytes else { return nil }
         return max(4096, bytes / 8)

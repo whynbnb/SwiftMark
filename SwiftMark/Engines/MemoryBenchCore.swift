@@ -832,6 +832,17 @@ private func markDone(_ context: WorkerContext) {
     pthread_mutex_unlock(context.doneMutex)
 }
 
+/// Splits the total `limit * passes` block accesses across the workers without
+/// dropping blocks when the thread count does not divide the block count. The
+/// shared atomic index then gives every block exactly `passes` accesses.
+@inline(__always)
+private func assignedWorkUnits(_ context: WorkerContext) -> Int {
+    let total = context.limit * context.passes
+    let base = total / context.threadCount
+    let extra = total % context.threadCount
+    return base + (context.threadIndex < extra ? 1 : 0)
+}
+
 private func configureThread(euid: uid_t) {
     if euid == 0 {
         var policy: Int32 = 0
@@ -856,8 +867,7 @@ private func sequentialReadWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutab
     configureThread(euid: context.euid)
     waitForStart(context)
 
-    let perThread = context.limit / context.threadCount
-    let total = perThread * context.passes
+    let total = assignedWorkUnits(context)
     let dst = context.buf.advanced(by: context.blockSize * context.threadIndex)
     for _ in 0..<total {
         let raw = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
@@ -874,8 +884,7 @@ private func sequentialWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMuta
     configureThread(euid: context.euid)
     waitForStart(context)
 
-    let perThread = context.limit / context.threadCount
-    let total = perThread * context.passes
+    let total = assignedWorkUnits(context)
     let src = context.buf
     for _ in 0..<total {
         let raw = context.index.pointee.wrappingAdd(1, ordering: .sequentiallyConsistent).oldValue
@@ -892,8 +901,7 @@ private func randomReadWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableRa
     configureThread(euid: context.euid)
     waitForStart(context)
 
-    let perThread = context.limit / context.threadCount
-    let total = perThread * context.passes
+    let total = assignedWorkUnits(context)
     let dst = context.buf.advanced(by: context.blockSize * context.threadIndex)
     if let offsets = context.offsets {
         for _ in 0..<total {
@@ -912,8 +920,7 @@ private func randomWriteWorker(_ raw: UnsafeMutableRawPointer) -> UnsafeMutableR
     configureThread(euid: context.euid)
     waitForStart(context)
 
-    let perThread = context.limit / context.threadCount
-    let total = perThread * context.passes
+    let total = assignedWorkUnits(context)
     let src = context.buf
     if let offsets = context.offsets {
         for _ in 0..<total {

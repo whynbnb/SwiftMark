@@ -7,8 +7,8 @@ struct MemoryMarkView: View {
 
     @AppStorage("MMIteration") private var iteration = 5
     @AppStorage("MMSize") private var testSizeMiB = 512
-    @AppStorage("MMSeqThread") private var seqThread = 8
-    @AppStorage("MMRandomThread") private var randomThread = 8
+    @AppStorage("MMSeqThread") private var seqThread = 0
+    @AppStorage("MMRandomThread") private var randomThread = 0
     @AppStorage("MMIsRandom") private var isRandom = true
     @AppStorage("MMInterval") private var interval = 0
     @AppStorage("MMOperationType") private var operationTypeRaw = "temporal"
@@ -31,12 +31,20 @@ struct MemoryMarkView: View {
         target.bytes
     }
 
+    private var effectiveSeqThread: Int {
+        seqThread == 0 ? target.autoThreadCount : min(seqThread, maxThreads)
+    }
+
+    private var effectiveRandomThread: Int {
+        randomThread == 0 ? target.autoThreadCount : min(randomThread, maxThreads)
+    }
+
     private var testLabels: [String] {
         let seq = target.shortBlockLabel
         return [
-            "SEQ\(seq) T8",
+            "SEQ\(seq) T\(effectiveSeqThread)",
             "SEQ\(seq) T1",
-            "RND4K T8",
+            "RND4K T\(effectiveRandomThread)",
             "RND4K T1"
         ]
     }
@@ -171,18 +179,20 @@ struct MemoryMarkView: View {
 
                 configLabel(loc("Seq T"))
                 Picker("", selection: $seqThread) {
+                    Text("\(loc("Auto")) (\(target.autoThreadCount))").tag(0)
                     ForEach(1...maxThreads, id: \.self) { Text("\($0)").tag($0) }
                 }
                 .labelsHidden()
-                .frame(width: 72)
+                .frame(width: 84)
                 .disabled(engine.isRunning)
 
                 configLabel(loc("Rnd T"))
                 Picker("", selection: $randomThread) {
+                    Text("\(loc("Auto")) (\(target.autoThreadCount))").tag(0)
                     ForEach(1...maxThreads, id: \.self) { Text("\($0)").tag($0) }
                 }
                 .labelsHidden()
-                .frame(width: 72)
+                .frame(width: 84)
                 .disabled(engine.isRunning)
 
                 Spacer()
@@ -403,8 +413,8 @@ struct MemoryMarkView: View {
             testSizeMiB: safeSize,
             testSizeBytes: targetSizeBytes,
             sequentialBlockSizeBytes: target.sequentialBlockSize,
-            seqThread: seqThread,
-            randomThread: randomThread,
+            seqThread: effectiveSeqThread,
+            randomThread: effectiveRandomThread,
             isRandom: isRandom,
             interval: interval
         )

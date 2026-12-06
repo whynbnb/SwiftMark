@@ -74,8 +74,11 @@ the measurement:
 - The target picker selects main memory or the performance-core L1/L2 cache
   (detected through `hw.perflevel0.*`). Cache targets use a sequential block
   size of target/8 — 16 KiB for the 128 KiB L1 and 2 MiB for the 16 MiB L2 —
-  and cap the worker count at 8 so every thread still owns a block; random
-  tests stay at 4 KiB.
+  and cap the explicit worker count at 8; random tests stay at 4 KiB.
+- The thread pickers offer Auto. Main memory uses `min(8, logical CPUs)`;
+  cache targets use the performance-core count (capped at 8) so the workers
+  stay on the cluster whose caches are measured. Explicit values remain
+  available.
 - The Latency action builds a single-cycle pointer chain with one node per
   64-byte line (Sattolo's algorithm) and measures dependent-load latency for
   L1, L2 and a 256 MiB main-memory target. The L2 target uses half of the
@@ -105,7 +108,9 @@ the measurement:
   warm-up and later iterations reuse the calibrated pass count. The block index
   wraps with a mask (the test sizes and block sizes are powers of two), so the
   access order is the single-pass order repeated and no per-pass barrier is
-  required.
+  required. The `limit * passes` accesses are split across workers with the
+  remainder distributed, so a thread count that does not divide the block
+  count still touches every block.
 - Write samples are spot-checked after the timed interval: the first 8 bytes
   of every 4 KiB page must match the broadcast pattern. The check is skipped
   for zero patterns and for `memmove` / `rep` writes, which always store zeros.

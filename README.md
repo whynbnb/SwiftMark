@@ -19,7 +19,7 @@ A native macOS disk & memory benchmark built with SwiftUI, powered by hand-writt
 ## Features
 
 - **Disk benchmark** — sequential and random, QD1 / QDn, read and write, MB/s or IOPS
-- **Memory benchmark** — sequential and random, multi-threaded, memmove / temporal / non-temporal, main memory or L1/L2 cache targets, plus pointer-chase latency with random or page-local chains
+- **Memory benchmark** — sequential and random, automatic or manual thread counts, memmove / temporal / non-temporal, main memory or L1/L2 cache targets, plus pointer-chase latency with random or page-local chains
 - Pick the target volume and test size
 - Native macOS UI, with a Liquid Glass toolbar on macOS 26+
 - System / Light / Dark appearance

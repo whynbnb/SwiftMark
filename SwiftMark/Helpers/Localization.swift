@@ -108,6 +108,7 @@ enum L10n {
         "second": "秒",
         "Sequential": "顺序",
         "Random": "随机",
+        "Auto": "自动",
 
         // Disk configuration
         "No Drive Selected": "未选择磁盘",

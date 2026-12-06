@@ -46,6 +46,13 @@ struct SystemInfo {
         return value
     }
 
+    /// Number of performance cores on Apple silicon. Falls back to the
+    /// physical CPU count where `hw.perflevel0` is not available.
+    static var performanceCoreCount: Int {
+        let perLevel = sysctlInt32("hw.perflevel0.logicalcpu")
+        return perLevel > 0 ? Int(perLevel) : max(1, Int(physicalCPU))
+    }
+
     static var l1DataCacheSize: Int {
         let perLevel = sysctlInt64("hw.perflevel0.l1dcachesize")
         return Int(perLevel > 0 ? perLevel : sysctlInt64("hw.l1dcachesize"))
@@ -59,6 +66,13 @@ struct SystemInfo {
     private static func sysctlInt64(_ name: String) -> Int64 {
         var value: Int64 = 0
         var size = MemoryLayout<Int64>.size
+        sysctlbyname(name, &value, &size, nil, 0)
+        return value
+    }
+
+    private static func sysctlInt32(_ name: String) -> Int32 {
+        var value: Int32 = 0
+        var size = MemoryLayout<Int32>.size
         sysctlbyname(name, &value, &size, nil, 0)
         return value
     }
