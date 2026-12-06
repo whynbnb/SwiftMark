@@ -16,6 +16,8 @@
 
 A native macOS disk & memory benchmark built with SwiftUI, powered by hand-written assembly memory kernels.
 
+> **Note** — Benchmark results depend on the machine, macOS version, background load, power state and thermal conditions. They are provided for reference only.
+
 <p align="center">
   <img src="docs/images/memory-benchmark-en.png" width="900" alt="SwiftMark memory benchmark with bandwidth and latency results">
 </p>

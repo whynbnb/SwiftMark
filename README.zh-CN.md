@@ -16,6 +16,8 @@
 
 原生 macOS 磁盘与内存性能测试工具，使用 SwiftUI 构建，内存测试的内核由手写汇编实现。
 
+> **说明** — 测试结果会受硬件、macOS 版本、后台负载、电源状态和温度等因素影响，仅供参考。
+
 <p align="center">
   <img src="docs/images/memory-benchmark-zh.png" width="900" alt="SwiftMark 内存带宽与延迟测试界面">
 </p>
