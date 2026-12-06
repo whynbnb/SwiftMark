@@ -49,7 +49,7 @@ class MemoryBenchmarkEngine: ObservableObject {
             await runBenchmark(cfg: cfg)
             await MainActor.run {
                 self.isRunning = false
-                self.progressMessage = "Done"
+                self.progressMessage = L10n.t("Done")
             }
         }
     }
@@ -153,17 +153,19 @@ class MemoryBenchmarkEngine: ObservableObject {
     }
 
     private func sendProgress(kind: TestKind, isRead: Bool, preparing: Bool, run: Int, of: Int) async {
-        let rw = isRead ? "Read" : "Write"
+        let rw = isRead ? L10n.t("Read") : L10n.t("Write")
+        let seq = L10n.t("Sequential")
+        let rnd = L10n.t("Random")
         let kindStr: String
         switch kind {
-        case .seqQT: kindStr = "Sequential \(rw) T\(config.seqThread)"
-        case .seq: kindStr = "Sequential \(rw) T1"
-        case .rnd4kQT: kindStr = "Random \(rw) T\(config.randomThread)"
-        case .rnd4k: kindStr = "Random \(rw) T1"
+        case .seqQT: kindStr = "\(seq) \(rw) T\(config.seqThread)"
+        case .seq: kindStr = "\(seq) \(rw) T1"
+        case .rnd4kQT: kindStr = "\(rnd) \(rw) T\(config.randomThread)"
+        case .rnd4k: kindStr = "\(rnd) \(rw) T1"
         case .all: kindStr = "\(rw)"
         }
         if preparing {
-            progressMessage = "Preparing \(kindStr)..."
+            progressMessage = "\(L10n.t("Preparing")) \(kindStr)..."
         } else {
             progressMessage = "\(kindStr) [\(run)/\(of)]"
             progressPercent = of > 0 ? 100 * run / of : 0
@@ -173,7 +175,7 @@ class MemoryBenchmarkEngine: ObservableObject {
     private func waitInterval(_ seconds: Int) async {
         for s in stride(from: seconds, through: 1, by: -1) {
             guard !stopped else { break }
-            progressMessage = "Interval \(s)/\(seconds) second"
+            progressMessage = "\(L10n.t("Interval")) \(s)/\(seconds) \(L10n.t("second"))"
             try? await Task.sleep(nanoseconds: 1_000_000_000)
         }
     }

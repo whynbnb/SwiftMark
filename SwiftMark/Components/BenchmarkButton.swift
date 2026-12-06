@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct BenchmarkButton: View {
+    @Environment(\.loc) private var loc
+
     let title: String
     let isActive: Bool
     let isRunning: Bool
@@ -8,7 +10,7 @@ struct BenchmarkButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(isRunning && isActive ? "Stop" : title)
+            Text(isRunning && isActive ? loc("Stop") : title)
                 .font(.system(size: 11, weight: .semibold, design: .default))
                 .foregroundColor(buttonForeground)
                 .frame(maxWidth: .infinity)

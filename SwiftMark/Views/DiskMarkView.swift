@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct DiskMarkView: View {
+    @Environment(\.loc) private var loc
+
     @ObservedObject var engine: DiskBenchmarkEngine
     @StateObject private var volumeManager = VolumeManager()
 
@@ -50,7 +52,7 @@ struct DiskMarkView: View {
             Image(systemName: "desktopcomputer")
                 .font(.system(size: 11))
                 .foregroundColor(.secondary)
-            Text(volumeManager.selectedVolume.map { SystemInfo.diskInfoString(for: $0) } ?? "No Drive Selected")
+            Text(volumeManager.selectedVolume.map { SystemInfo.diskInfoString(for: $0, freeLabel: loc("Free")) } ?? loc("No Drive Selected"))
                 .font(.system(size: 11, weight: .regular, design: .monospaced))
                 .foregroundColor(.secondary)
                 .lineLimit(1)
@@ -64,7 +66,7 @@ struct DiskMarkView: View {
     private var configSection: some View {
         Grid(horizontalSpacing: 12, verticalSpacing: 6) {
             GridRow {
-                configLabel("Iterations")
+                configLabel(loc("Iterations"))
                 Picker("", selection: $iteration) {
                     ForEach(1...10, id: \.self) { Text("\($0)x") }
                 }
@@ -72,7 +74,7 @@ struct DiskMarkView: View {
                 .frame(width: 72)
                 .disabled(engine.isRunning)
 
-                configLabel("Test Size")
+                configLabel(loc("Test Size"))
                 Picker("", selection: $testSizeMiB) {
                     Text("64 MiB").tag(64)
                     Text("128 MiB").tag(128)
@@ -86,7 +88,7 @@ struct DiskMarkView: View {
                 .frame(width: 96)
                 .disabled(engine.isRunning)
 
-                configLabel("Drive")
+                configLabel(loc("Drive"))
                 Picker("", selection: $volumeManager.selectedVolumeIndex) {
                     ForEach(volumeManager.volumes.indices, id: \.self) { i in
                         let v = volumeManager.volumes[i]
@@ -100,7 +102,7 @@ struct DiskMarkView: View {
             }
 
             GridRow {
-                configLabel("Unit")
+                configLabel(loc("Unit"))
                 Picker("", selection: $unitTypeRaw) {
                     Text("MB/s").tag(0)
                     Text("IOPS").tag(1)
@@ -109,16 +111,16 @@ struct DiskMarkView: View {
                 .frame(width: 72)
                 .disabled(engine.isRunning)
 
-                configLabel("Data")
+                configLabel(loc("Data"))
                 Picker("", selection: $isRandom) {
-                    Text("Random").tag(true)
-                    Text("0 Fill").tag(false)
+                    Text(loc("Random")).tag(true)
+                    Text(loc("0 Fill")).tag(false)
                 }
                 .labelsHidden()
                 .frame(width: 96)
                 .disabled(engine.isRunning)
 
-                configLabel("Seq QD")
+                configLabel(loc("Seq QD"))
                 Picker("", selection: $seqQD) {
                     ForEach([1, 2, 4, 8, 16, 32, 64, 128, 256, 512], id: \.self) {
                         Text("\($0)").tag($0)
@@ -128,7 +130,7 @@ struct DiskMarkView: View {
                 .frame(width: 72)
                 .disabled(engine.isRunning)
 
-                configLabel("Rnd QD")
+                configLabel(loc("Rnd QD"))
                 Picker("", selection: $randomQD) {
                     ForEach([1, 2, 4, 8, 16, 32, 64, 128, 256, 512], id: \.self) {
                         Text("\($0)").tag($0)
@@ -153,7 +155,7 @@ struct DiskMarkView: View {
     private var buttonSection: some View {
         HStack(spacing: 6) {
             BenchmarkButton(
-                title: "All",
+                title: loc("All"),
                 isActive: true,
                 isRunning: engine.isRunning
             ) { startTest(.all) }
@@ -200,11 +202,11 @@ struct DiskMarkView: View {
         HStack(spacing: 8) {
             Text("")
                 .frame(width: 108, alignment: .leading)
-            Text("Read")
+            Text(loc("Read"))
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundColor(.secondary)
                 .frame(maxWidth: .infinity)
-            Text("Write")
+            Text(loc("Write"))
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundColor(.secondary)
                 .frame(maxWidth: .infinity)

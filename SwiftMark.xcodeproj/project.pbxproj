@@ -8,11 +8,13 @@
 
 /* Begin PBXBuildFile section */
 		02A7488143D4E6F86890E12A /* DiskMarkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBDD8823C23EC28300C0868F /* DiskMarkView.swift */; };
+		0C585D2F5FC1327815E1C2C5 /* Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = E608EFCBD19DC5AE79D05AAD /* Localization.swift */; };
 		28C2CE271562A8977E6B72E4 /* libCMemmark.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 2FF25DFBAF1FCFD427B7203A /* libCMemmark.a */; };
 		299C2F25F3F7D97D91484322 /* MemoryBenchmarkEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5911ED4BAD756D5F3391EBC /* MemoryBenchmarkEngine.swift */; };
 		2DA5158900F6E82FBEA8AEA2 /* DiskArbitration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7BF86167BF933E073A9D6543 /* DiskArbitration.framework */; };
 		3E48708A5F1AEC84F6A18455 /* memmark_read_write.h in CopyFiles */ = {isa = PBXBuildFile; fileRef = F0778D874A31F9EECCA036DA /* memmark_read_write.h */; };
 		509FE49C6469F8964D4337C3 /* SystemInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 648B3366EC1D5F0A8C26F8C3 /* SystemInfo.swift */; };
+		640B93B280A4C74FE26F1592 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91BA47400649938FBBCD3BCB /* SettingsView.swift */; };
 		6FAD3D9CAA95C417878724C7 /* CMemmarkBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF2B3CDAB783A072CEC4AC4D /* CMemmarkBridge.swift */; };
 		7889469E9B444E21572235F8 /* DiskBenchmarkEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F146430BA9D638879D6464F2 /* DiskBenchmarkEngine.swift */; };
 		80DF6EEF6F699FD47ECCC301 /* swift_atomic.c in Sources */ = {isa = PBXBuildFile; fileRef = 23F523800AAA20AFAF8E2A6D /* swift_atomic.c */; };
@@ -69,6 +71,7 @@
 		7216CB22F2CEAD9A6CED1CAB /* meminfo.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = meminfo.c; sourceTree = "<group>"; };
 		7BF86167BF933E073A9D6543 /* DiskArbitration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = DiskArbitration.framework; path = System/Library/Frameworks/DiskArbitration.framework; sourceTree = SDKROOT; };
 		87701616AF316F8750DDA12E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		91BA47400649938FBBCD3BCB /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		9589C06AB8DDF3552B2AE2BE /* SwiftMarkApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftMarkApp.swift; sourceTree = "<group>"; };
 		A5911ED4BAD756D5F3391EBC /* MemoryBenchmarkEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryBenchmarkEngine.swift; sourceTree = "<group>"; };
 		B0F96F629E90908965E244B4 /* SwiftMark.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SwiftMark.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -76,6 +79,7 @@
 		BCF062BA637A5252BBE407ED /* VolumeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VolumeManager.swift; sourceTree = "<group>"; };
 		C8AFE958F496437995B1E1A1 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		DB99698CE10B4895AA2EF3A4 /* ResultCellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultCellView.swift; sourceTree = "<group>"; };
+		E608EFCBD19DC5AE79D05AAD /* Localization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Localization.swift; sourceTree = "<group>"; };
 		EBDD8823C23EC28300C0868F /* DiskMarkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiskMarkView.swift; sourceTree = "<group>"; };
 		EF2B3CDAB783A072CEC4AC4D /* CMemmarkBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CMemmarkBridge.swift; sourceTree = "<group>"; };
 		F0778D874A31F9EECCA036DA /* memmark_read_write.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = memmark_read_write.h; sourceTree = "<group>"; };
@@ -104,6 +108,7 @@
 			children = (
 				FC87DC0BFC4FF0BAD9E670AE /* Common.swift */,
 				54BE433B6C64341E45B66DB1 /* Formatting.swift */,
+				E608EFCBD19DC5AE79D05AAD /* Localization.swift */,
 				648B3366EC1D5F0A8C26F8C3 /* SystemInfo.swift */,
 				BCF062BA637A5252BBE407ED /* VolumeManager.swift */,
 			);
@@ -175,6 +180,7 @@
 			children = (
 				EBDD8823C23EC28300C0868F /* DiskMarkView.swift */,
 				226D3FC3D7ECFF5A1A95B789 /* MemoryMarkView.swift */,
+				91BA47400649938FBBCD3BCB /* SettingsView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -285,9 +291,11 @@
 				7889469E9B444E21572235F8 /* DiskBenchmarkEngine.swift in Sources */,
 				02A7488143D4E6F86890E12A /* DiskMarkView.swift in Sources */,
 				BF426501336A423C8952C5F2 /* Formatting.swift in Sources */,
+				0C585D2F5FC1327815E1C2C5 /* Localization.swift in Sources */,
 				299C2F25F3F7D97D91484322 /* MemoryBenchmarkEngine.swift in Sources */,
 				A5B8AD201CAFEE00F4E1E61E /* MemoryMarkView.swift in Sources */,
 				936C609DDBD3D8FD8002F599 /* ResultCellView.swift in Sources */,
+				640B93B280A4C74FE26F1592 /* SettingsView.swift in Sources */,
 				D27B9647C8728D0BE6486367 /* SwiftMarkApp.swift in Sources */,
 				509FE49C6469F8964D4337C3 /* SystemInfo.swift in Sources */,
 				F4CC33CB2E2E82BB10998D59 /* VolumeManager.swift in Sources */,

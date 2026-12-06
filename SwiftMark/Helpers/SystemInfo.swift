@@ -52,13 +52,13 @@ struct SystemInfo {
         return "\(memType) \(String(format: "%.0f", memGiB))GB / \(cpuBrandString)"
     }
 
-    static func diskInfoString(for volume: VolumeInfo) -> String {
+    static func diskInfoString(for volume: VolumeInfo, freeLabel: String = "Free") -> String {
         let sizeGiB = Double(volume.size) / 1_073_741_824.0
         let sizeStr = String(format: "%.0f", sizeGiB)
         let freeGiB = Double(volume.freeSize) / 1_073_741_824.0
         let freeStr = String(format: "%.0f", freeGiB)
         let prefix = volume.isLocal ? volume.deviceModel : "\(volume.deviceModel) (\(volume.fstype.uppercased()))"
-        return "\(prefix) \(sizeStr)GB (Free: \(freeStr)GB)"
+        return "\(prefix) \(sizeStr)GB (\(freeLabel): \(freeStr)GB)"
     }
 
     private static func getMemoryType() -> String {

@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct ContentView: View {
+    @Environment(\.loc) private var loc
+
     @State private var selectedTab = 0
     @StateObject private var diskEngine = DiskBenchmarkEngine()
     @StateObject private var memEngine = MemoryBenchmarkEngine()
@@ -41,8 +43,8 @@ struct ContentView: View {
 
     private var tabPicker: some View {
         Picker("", selection: $selectedTab) {
-            Text("Disk").tag(0)
-            Text("Memory").tag(1)
+            Text(loc("Disk")).tag(0)
+            Text(loc("Memory")).tag(1)
         }
         .pickerStyle(.segmented)
         .labelsHidden()

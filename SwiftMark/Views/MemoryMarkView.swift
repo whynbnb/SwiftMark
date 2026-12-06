@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct MemoryMarkView: View {
+    @Environment(\.loc) private var loc
+
     @ObservedObject var engine: MemoryBenchmarkEngine
 
     @AppStorage("MMIteration") private var iteration = 5
@@ -62,7 +64,7 @@ struct MemoryMarkView: View {
     private var configSection: some View {
         Grid(horizontalSpacing: 12, verticalSpacing: 6) {
             GridRow {
-                configLabel("Iterations")
+                configLabel(loc("Iterations"))
                 Picker("", selection: $iteration) {
                     ForEach(1...10, id: \.self) { Text("\($0)x") }
                 }
@@ -70,7 +72,7 @@ struct MemoryMarkView: View {
                 .frame(width: 72)
                 .disabled(engine.isRunning)
 
-                configLabel("Test Size")
+                configLabel(loc("Test Size"))
                 Picker("", selection: $testSizeMiB) {
                     Text("64 MiB").tag(64)
                     Text("128 MiB").tag(128)
@@ -83,7 +85,7 @@ struct MemoryMarkView: View {
                 .frame(width: 96)
                 .disabled(engine.isRunning)
 
-                configLabel("Operation")
+                configLabel(loc("Operation"))
                 Picker("", selection: $operationTypeRaw) {
                     ForEach(MemOperationType.allCases, id: \.rawValue) { op in
                         Text(op.rawValue).tag(op.rawValue)
@@ -95,16 +97,16 @@ struct MemoryMarkView: View {
             }
 
             GridRow {
-                configLabel("Data")
+                configLabel(loc("Data"))
                 Picker("", selection: $isRandom) {
-                    Text("Random").tag(true)
-                    Text("0 Fill").tag(false)
+                    Text(loc("Random")).tag(true)
+                    Text(loc("0 Fill")).tag(false)
                 }
                 .labelsHidden()
                 .frame(width: 72)
                 .disabled(engine.isRunning)
 
-                configLabel("Seq T")
+                configLabel(loc("Seq T"))
                 Picker("", selection: $seqThread) {
                     ForEach(1...64, id: \.self) { Text("\($0)").tag($0) }
                 }
@@ -112,7 +114,7 @@ struct MemoryMarkView: View {
                 .frame(width: 72)
                 .disabled(engine.isRunning)
 
-                configLabel("Rnd T")
+                configLabel(loc("Rnd T"))
                 Picker("", selection: $randomThread) {
                     ForEach(1...64, id: \.self) { Text("\($0)").tag($0) }
                 }
@@ -137,7 +139,7 @@ struct MemoryMarkView: View {
     private var buttonSection: some View {
         HStack(spacing: 6) {
             BenchmarkButton(
-                title: "All",
+                title: loc("All"),
                 isActive: true,
                 isRunning: engine.isRunning
             ) { startTest(.all) }
@@ -184,11 +186,11 @@ struct MemoryMarkView: View {
         HStack(spacing: 8) {
             Text("")
                 .frame(width: 108, alignment: .leading)
-            Text("Read")
+            Text(loc("Read"))
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundColor(.secondary)
                 .frame(maxWidth: .infinity)
-            Text("Write")
+            Text(loc("Write"))
                 .font(.system(size: 11, weight: .bold, design: .monospaced))
                 .foregroundColor(.secondary)
                 .frame(maxWidth: .infinity)
