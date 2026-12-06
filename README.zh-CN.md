@@ -16,6 +16,10 @@
 
 原生 macOS 磁盘与内存性能测试工具，使用 SwiftUI 构建，内存测试的内核由手写汇编实现。
 
+<p align="center">
+  <img src="docs/images/memory-benchmark-zh.png" width="900" alt="SwiftMark 内存带宽与延迟测试界面">
+</p>
+
 ## 功能
 
 - **磁盘测试** — 顺序 / 随机、QD1 / QDn、读 / 写、MB/s 或 IOPS

@@ -174,7 +174,7 @@ struct MemoryMarkView: View {
                     Text(loc("0 Fill")).tag(false)
                 }
                 .labelsHidden()
-                .frame(width: 72)
+                .frame(width: 84)
                 .disabled(engine.isRunning)
 
                 configLabel(loc("Seq T"))

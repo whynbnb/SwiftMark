@@ -16,6 +16,10 @@
 
 A native macOS disk & memory benchmark built with SwiftUI, powered by hand-written assembly memory kernels.
 
+<p align="center">
+  <img src="docs/images/memory-benchmark-en.png" width="900" alt="SwiftMark memory benchmark with bandwidth and latency results">
+</p>
+
 ## Features
 
 - **Disk benchmark** — sequential and random, QD1 / QDn, read and write, MB/s or IOPS
