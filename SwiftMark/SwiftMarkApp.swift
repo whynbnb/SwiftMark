@@ -43,6 +43,10 @@ struct SwiftMarkApp: App {
         .windowToolbarStyle(.unified(showsTitle: false))
         .defaultSize(width: 720, height: 560)
         .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button(loc("About SwiftMark")) { AboutPanel.show() }
+            }
+
             CommandMenu(Text(loc("Appearance"))) {
                 Picker(loc("Appearance"), selection: $appearanceRaw) {
                     ForEach(AppearanceMode.allCases) { mode in

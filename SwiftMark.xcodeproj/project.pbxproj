@@ -29,6 +29,7 @@
 		D1451ADC992EB2A16F9F1692 /* memmark_read_write.c in Sources */ = {isa = PBXBuildFile; fileRef = 0203DF4D82778D5E5973D510 /* memmark_read_write.c */; };
 		D2028F54E3F529F4EBC282B3 /* IOKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 59D814B0FB65C3E62890D505 /* IOKit.framework */; };
 		D27B9647C8728D0BE6486367 /* SwiftMarkApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9589C06AB8DDF3552B2AE2BE /* SwiftMarkApp.swift */; };
+		E8C5E2BC16566B4FCFC6A204 /* AboutPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FABD1220E43DC361BCCB2DB /* AboutPanel.swift */; };
 		E8CD2C09A2FF3F4D82F37271 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8AFE958F496437995B1E1A1 /* ContentView.swift */; };
 		EBED6CB823562537E5538F67 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 2854E87A3B0A10C6BB74FFEC /* Assets.xcassets */; };
 		F4CC33CB2E2E82BB10998D59 /* VolumeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCF062BA637A5252BBE407ED /* VolumeManager.swift */; };
@@ -73,6 +74,7 @@
 		7216CB22F2CEAD9A6CED1CAB /* meminfo.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = meminfo.c; sourceTree = "<group>"; };
 		7BF86167BF933E073A9D6543 /* DiskArbitration.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = DiskArbitration.framework; path = System/Library/Frameworks/DiskArbitration.framework; sourceTree = SDKROOT; };
 		87701616AF316F8750DDA12E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		8FABD1220E43DC361BCCB2DB /* AboutPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AboutPanel.swift; sourceTree = "<group>"; };
 		91BA47400649938FBBCD3BCB /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		9589C06AB8DDF3552B2AE2BE /* SwiftMarkApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwiftMarkApp.swift; sourceTree = "<group>"; };
 		A5911ED4BAD756D5F3391EBC /* MemoryBenchmarkEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryBenchmarkEngine.swift; sourceTree = "<group>"; };
@@ -108,6 +110,7 @@
 		05F34EEA5667107A7DF2B841 /* Helpers */ = {
 			isa = PBXGroup;
 			children = (
+				8FABD1220E43DC361BCCB2DB /* AboutPanel.swift */,
 				FC87DC0BFC4FF0BAD9E670AE /* Common.swift */,
 				54BE433B6C64341E45B66DB1 /* Formatting.swift */,
 				E608EFCBD19DC5AE79D05AAD /* Localization.swift */,
@@ -307,6 +310,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				E8C5E2BC16566B4FCFC6A204 /* AboutPanel.swift in Sources */,
 				BF268D25B2C0DD7112DE6509 /* BenchmarkButton.swift in Sources */,
 				6FAD3D9CAA95C417878724C7 /* CMemmarkBridge.swift in Sources */,
 				AD66740CCFCC6579356699C3 /* Common.swift in Sources */,
@@ -360,7 +364,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.swiftmark.CMemmark;
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.CMemmark;
 				PRODUCT_NAME = CMemmark;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -372,6 +376,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				INFOPLIST_FILE = SwiftMark/Info.plist;
@@ -382,11 +387,12 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.swiftmark.SwiftMark;
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.SwiftMark;
 				PRODUCT_NAME = SwiftMark;
 				SDKROOT = macosx;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
@@ -406,7 +412,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.swiftmark.CMemmark;
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.CMemmark;
 				PRODUCT_NAME = CMemmark;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -418,6 +424,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				INFOPLIST_FILE = SwiftMark/Info.plist;
@@ -428,11 +435,12 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				MARKETING_VERSION = 1.0;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.swiftmark.SwiftMark;
+				PRODUCT_BUNDLE_IDENTIFIER = me.whynbnb.SwiftMark;
 				PRODUCT_NAME = SwiftMark;
 				SDKROOT = macosx;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";

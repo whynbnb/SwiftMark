@@ -128,6 +128,7 @@ enum L10n {
 
         // Settings
         "Settings": "设置",
+        "About SwiftMark": "关于 SwiftMark",
         "Appearance": "外观",
         "Language": "语言",
         "System": "系统",
