@@ -152,4 +152,4 @@ The app builds in Swift 6 language mode with complete strict concurrency.
 - Language (`System` / `English` / `中文`) is resolved to a `Localizer` injected
   through the environment; benchmark progress strings use the shared `L10n`
   helper.
-- The About panel shows version 1.0, the repository link and the MIT notice.
+- The About panel shows version 1.1, the repository link and the MIT notice.

@@ -51,7 +51,7 @@ Settings scene live in the Xcode app target; use the Xcode project for the full 
 | Item | Value |
 | --- | --- |
 | Bundle identifier | `me.whynbnb.SwiftMark` |
-| Marketing version | `1.0` |
+| Marketing version | `1.1` |
 | Minimum macOS | `15.0` |
 | Swift language mode | `6` |
 | Strict concurrency | `complete` |
