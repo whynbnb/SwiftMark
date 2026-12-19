@@ -592,16 +592,19 @@ private enum DiskBenchmarkRunner {
 
         for ptr in threadInfoPtrs { ptr.deallocate() }
 
+        let end = mach_absolute_time()
+        timer?.cancel()
+
         if !isRead {
+            // Flush after timing so committing the drive cache does not get
+            // charged to the measured throughput, especially for short tests
+            // that finish a single pass well before the duration limit.
             // fsync() does not necessarily flush the drive's volatile cache.
             // F_FULLFSYNC asks the device to commit the data to stable storage.
             if fcntl(fd, F_FULLFSYNC) != 0 {
                 _ = fsync(fd)
             }
         }
-
-        let end = mach_absolute_time()
-        timer?.cancel()
 
         if createError != 0 {
             return DiskTestOutcome(mbps: 0, iops: 0, error: createError)

@@ -56,6 +56,9 @@ x86_64) require inline assembly that Swift cannot express:
   wired segment table and shuffled between iterations.
 - A C atomic counter distributes segments across threads; elapsed time uses
   `mach_absolute_time`.
+- Write runs end with `F_FULLFSYNC` (falling back to `fsync`) after the end
+  timestamp is captured, so committing the drive cache preserves write
+  fidelity without being charged to the measured throughput.
 - Median of all iterations is reported in MB/s and IOPS.
 
 The boot volume is written to `/tmp` (matching the reference behavior), because the
@@ -112,8 +115,9 @@ the measurement:
   remainder distributed, so a thread count that does not divide the block
   count still touches every block.
 - Write samples are spot-checked after the timed interval: the first 8 bytes
-  of every 4 KiB page must match the broadcast pattern. The check is skipped
-  for zero patterns and for `memmove` / `rep` writes, which always store zeros.
+  of every 4 KiB page must match the expected value (the broadcast pattern on
+  arm64, zeros for zero patterns, and zeros on x86 for temporal / non-temporal
+  kernels). The check is skipped for `memmove` / `rep` writes.
 - Read samples are verified once per configuration by XOR-folding the buffer
   (`memmark_xor`) and comparing the result with the checksum of the data the
   setup wrote. Read kernels only load, so any mismatch means the read path (or

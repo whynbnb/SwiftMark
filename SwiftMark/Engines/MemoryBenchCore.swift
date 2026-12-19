@@ -350,7 +350,21 @@ final class MemoryBenchCore: @unchecked Sendable {
                     let pageStart = page * pageNodes
                     let pageEnd = min(pageStart + pageNodes, count)
                     let nextStart = pageCycle[page] * pageNodes
-                    wired.advanced(by: (pageEnd - 1) * 64)
+                    let startOffset = UInt64(pageStart * 64)
+                    // The page cycle is entered at its first node, so redirect
+                    // the node that points back to that first node. Redirecting
+                    // the last node instead would leave the chain before the
+                    // remaining nodes of the page are visited.
+                    var pred = pageStart
+                    while pred < pageEnd {
+                        let value = wired.advanced(by: pred * 64)
+                            .load(as: UInt64.self)
+                        if value == startOffset {
+                            break
+                        }
+                        pred += 1
+                    }
+                    wired.advanced(by: (pred < pageEnd ? pred : pageEnd - 1) * 64)
                         .storeBytes(of: UInt64(nextStart * 64), as: UInt64.self)
                 }
             }
@@ -703,8 +717,21 @@ final class MemoryBenchCore: @unchecked Sendable {
         }
 
         var verified = true
-        if !isRead, (kind == .temporal || kind == .nonTemporal), pattern == .random {
-            verified = verifyWrite(wired: wired, patternSource: buf, size: size)
+        if !isRead, (kind == .temporal || kind == .nonTemporal) {
+            let expected: UInt64
+            switch pattern {
+            case .zero:
+                expected = 0
+            case .random:
+                #if arch(arm64)
+                // arm64 writes broadcast the first 64-bit word of the pattern
+                // buffer; the x86 kernels store zeros.
+                expected = buf.load(fromByteOffset: 0, as: UInt64.self)
+                #else
+                expected = 0
+                #endif
+            }
+            verified = verifyWrite(wired: wired, expected: expected, size: size)
         }
 
         return MemorySample(
@@ -717,13 +744,12 @@ final class MemoryBenchCore: @unchecked Sendable {
 
     /// Spot-checks the first 8 bytes of every 4 KiB page against the pattern
     /// written by the temporal / non-temporal kernels. This runs after the
-    /// timed interval and is only meaningful for a non-zero pattern.
+    /// timed interval.
     private func verifyWrite(
         wired: UnsafeMutableRawPointer,
-        patternSource: UnsafeMutableRawPointer,
+        expected: UInt64,
         size: Int
     ) -> Bool {
-        let expected = patternSource.load(fromByteOffset: 0, as: UInt64.self)
         var offset = 0
         while offset + MemoryLayout<UInt64>.size <= size {
             if wired.load(fromByteOffset: offset, as: UInt64.self) != expected {
