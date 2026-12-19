@@ -12,7 +12,7 @@
 
 **English** | [中文](README.zh-CN.md)
 
-> Vibe-coded with DeepSeek V4.1 Flash 1017 / OpenCode.
+> Vibe-coded with DeepSeek V4.1 Flash 1214 / OpenCode / HITL.
 
 A native macOS disk & memory benchmark built with SwiftUI, powered by hand-written assembly memory kernels.
 
