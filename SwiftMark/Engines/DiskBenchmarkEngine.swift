@@ -116,6 +116,12 @@ class DiskBenchmarkEngine: ObservableObject {
         task?.cancel()
     }
 
+    /// Clears results whose labels depend on the selected queue depth.
+    func resetResults() {
+        guard !isRunning else { return }
+        results.removeAll()
+    }
+
     private var isStopped: Bool { _stopped }
 
     private func runBenchmark(cfg: Config, stopped: AtomicBool) async {

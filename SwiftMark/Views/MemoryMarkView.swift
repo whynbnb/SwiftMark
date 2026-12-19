@@ -104,6 +104,12 @@ struct MemoryMarkView: View {
         .onChange(of: latencyLayoutRaw) { _, _ in
             engine.resetLatencyResults()
         }
+        .onChange(of: seqThread) { _, _ in
+            engine.resetResults()
+        }
+        .onChange(of: randomThread) { _, _ in
+            engine.resetResults()
+        }
     }
 
     private func clampTestSize() {

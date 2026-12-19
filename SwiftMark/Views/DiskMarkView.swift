@@ -19,12 +19,14 @@ struct DiskMarkView: View {
         UnitType(rawValue: unitTypeRaw) ?? .mbps
     }
 
-    private let testLabels = [
-        "SEQ1M QD8",
-        "SEQ1M QD1",
-        "RND4K QD64",
-        "RND4K QD1"
-    ]
+    private var testLabels: [String] {
+        [
+            "SEQ1M QD\(seqQD)",
+            "SEQ1M QD1",
+            "RND4K QD\(randomQD)",
+            "RND4K QD1"
+        ]
+    }
 
     private let testKinds: [TestKind] = [.seqQT, .seq, .rnd4kQT, .rnd4k]
 
@@ -46,6 +48,8 @@ struct DiskMarkView: View {
             Divider()
             progressSection
         }
+        .onChange(of: seqQD) { _, _ in engine.resetResults() }
+        .onChange(of: randomQD) { _, _ in engine.resetResults() }
     }
 
     private var systemInfoBar: some View {
