@@ -241,7 +241,7 @@ struct MemoryMarkView: View {
         HStack(spacing: 6) {
             BenchmarkButton(
                 title: loc("All"),
-                isActive: true,
+                isActive: !engine.isLatencyRun,
                 isRunning: engine.isRunning
             ) { startTest(.all) }
 

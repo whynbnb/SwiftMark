@@ -128,6 +128,7 @@ class MemoryBenchmarkEngine: ObservableObject {
                     _ = pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0)
                     let prep = core.prepareLatency(size, layout: layout)
                     if prep != 0 {
+                        _ = core.cleanup()
                         continuation.resume(returning: (prep, 0))
                         return
                     }

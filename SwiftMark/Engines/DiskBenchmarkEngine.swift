@@ -568,7 +568,7 @@ private enum DiskBenchmarkRunner {
         var threads: [pthread_t?] = []
         var threadInfoPtrs: [UnsafeMutablePointer<DiskThreadInfo>] = []
 
-        for _ in 0..<qd {
+        for index in 0..<qd {
             let infoPtr = UnsafeMutablePointer<DiskThreadInfo>.allocate(capacity: 1)
             infoPtr.initialize(to: DiskThreadInfo(
                 fd: fd, wired: wired, wiredSize: wiredSize,
@@ -576,7 +576,8 @@ private enum DiskBenchmarkRunner {
                 segments: segments, isRead: isRead,
                 isRandom: isRandom, randomSegments: randomSegmentMemory,
                 timedOut: timedOut.ptr, stopped: stopped.ptr,
-                threadError: threadError.ptr
+                threadError: threadError.ptr,
+                threadIndex: index, queueDepth: qd
             ))
             threadInfoPtrs.append(infoPtr)
         }
@@ -697,11 +698,16 @@ private struct DiskThreadInfo {
     var timedOut: OpaquePointer
     var stopped: OpaquePointer
     var threadError: OpaquePointer
+    var threadIndex: Int
+    var queueDepth: Int
 }
 
 private func diskTestThread(_ arg: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer? {
     let infoPtr = arg.assumingMemoryBound(to: DiskThreadInfo.self)
     let info = infoPtr.pointee
+    let slotCount = max(1, Int(info.wiredSize / info.blockSize))
+    let slotsPerThread = max(1, slotCount / info.queueDepth)
+    var localOp = 0
 
     while true {
         if swift_atomic_bool_get(info.stopped) || swift_atomic_bool_get(info.timedOut) {
@@ -716,10 +722,17 @@ private func diskTestThread(_ arg: UnsafeMutableRawPointer) -> UnsafeMutableRawP
             offset = UInt64(rs[s])
         }
 
-        // Rotate through slices of the shared buffer so concurrent threads do
-        // not all read into / write from the same cache lines.
-        let slotCount = max(1, Int(info.wiredSize / info.blockSize))
-        let slot = s % slotCount
+        // Give every thread a disjoint slice partition when the buffer has
+        // enough slices, and rotate within that partition so concurrent
+        // threads do not share cache lines. When QD exceeds the slice count
+        // some sharing is unavoidable.
+        let slot: Int
+        if info.queueDepth <= slotCount {
+            slot = info.threadIndex * slotsPerThread + (localOp % slotsPerThread)
+        } else {
+            slot = info.threadIndex % slotCount
+        }
+        localOp &+= 1
         let buffer = info.wired.advanced(by: slot * Int(info.blockSize))
 
         let fileOffset = off_t(offset * info.blockSize)

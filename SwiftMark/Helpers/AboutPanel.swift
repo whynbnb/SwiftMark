@@ -7,7 +7,9 @@ enum AboutPanel {
 
     @MainActor
     static func show() {
-        let isChinese = L10n.languageCode == "zh"
+        let raw = UserDefaults.standard.string(forKey: "AppLanguage") ?? AppLanguage.system.rawValue
+        let language = AppLanguage(rawValue: raw) ?? .system
+        let isChinese = language.code == "zh"
         let url = "https://github.com/whynbnb/SwiftMark"
 
         let body: String
